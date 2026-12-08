@@ -8,7 +8,7 @@ PAA hjelper en privat eiendomsinvestor med førstevurdering av **ett boligutleie
 
 Start med [leveranserapport og vurderingsgrunnlag](.docs/process/leveranse-2026-11-06/rapport.md), [prosess og KI-styring](.docs/process/leveranse-2026-11-06/prosess-og-ki.md) og [gjeldende scope, arkitektur og krav–kode–test](.docs/process/leveranse-2026-11-06/produkt-og-sporbarhet.md).
 
-[PRD-oppfølging 19. november](.docs/planning-artifacts/prds/prd-IBE160-2026-10-10/oppfolging-prd-2026-11-19.md) avstemmer faglærerens kommentarer mot gjeldende krav og kode. [Uavhengig brukertest og tidsstudie](.docs/process/evaluering/testprotokoll-del1-2026-11-19.md) er konkrete, uutførte planer; de dokumenterer ingen nye resultater eller tidsbesparelse.
+[PRD-oppfølging 19. november](.docs/planning-artifacts/prds/prd-IBE160-2026-10-10/oppfolging-prd-2026-11-19.md) avstemmer faglærerens kommentarer mot krav og kode. I [brukertesten 8. desember](.docs/process/evaluering/brukertest-2026-12-08/rapport.md) bestod én ekstern deltaker **5 av 5 oppgaver uten hjelp på 11 minutter**, inklusive filsøk. [Testprotokollen](.docs/process/evaluering/testprotokoll-del1-2026-11-19.md) beskriver også den separate README-prøven og tidsstudien.
 
 ## Installer og start
 
@@ -84,6 +84,6 @@ Utvikling: `ANALYSIS_MODE=demo npm run dev` på samme lokale adresse; backendend
 
 Plan: [Product Brief](.docs/planning-artifacts/briefs/brief-IBE160-2026-09-15/brief.md), [PRD](.docs/planning-artifacts/prds/prd-IBE160-2026-10-10/prd.md), [arkitektur](.docs/planning-artifacts/architecture/architecture-IBE160-2026-10-14/ARCHITECTURE-SPINE.md), [godkjent Konsept A](.docs/planning-artifacts/ux-designs/ux-IBE160-2026-10-30/DESIGN.md). [Gjeldende avstemming](.docs/process/leveranse-2026-11-06/produkt-og-sporbarhet.md) forklarer endringene fra opprinnelig v1; gamle dokumenter er historiske bevis, ikke løfter om at alle planer er oppfylt. [Promptmekanismen](.docs/process/prompts/README.md) logger brukerens instrukser, ikke fullstendige samtaler.
 
-Historiske avgrensninger: S2/live gjelder bare sitt kontrollerte utvalg. S5 er avsluttet med akseptert avvik og beviser ingen tidsbesparelse. **S6 med en annen person er ikke gjennomført.** Den nye rene klonen er en AI-assistert teknisk prøve. Ingen slik menneskelig test eller godkjenning er konstruert i ettertid.
+S2/live gjelder bare sitt kontrollerte utvalg. S5 er avsluttet med akseptert avvik, og tidsbesparelse er fortsatt udokumentert. **S6 er åpen.** Kjørbarhet er prøvd i en [KI-assistert ren klon](.docs/process/leveranse-2026-11-06/ren-klon.md). Full README-installasjon, demo og testkjøring med en ekstern deltaker er fortsatt uverifisert.
 
 Grunnlag: [Sensorveiledning IBE160 del 1](.docs/reference/course/Sensorveiledning-IBE160-Del-1.pdf), [faglærerfeedback](.docs/planning-artifacts/briefs/brief-IBE160-2026-09-15/tilbakemelding-product-brief.md) og [AGENTS.md](AGENTS.md). Prosjekt i **IBE160 Programmering med KI**, Høgskolen i Molde, høsten 2026. Medlem: Mads Semb Christophersen. Startstrukturen bygger på Vites React/TypeScript-starter; tredjepartsavhengigheter beholder sine egne lisenser.

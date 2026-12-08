@@ -1,9 +1,18 @@
 # Uavhengig brukertest og tidsstudie: gjennomføringsprotokoll
 
 Dato: 2026-11-19. Eier for organisering og eventuell gjennomføring: Mads.
-**Status: forberedt, ikke gjennomført. Ingen deltakere er rekruttert, ingen
-nye casepar er produsert/frosset, og ingen resultater er registrert her.**
-Dette er en konkret plan, ikke en attestasjon eller ny produktfunksjon.
+**Status 19. november: Prøve A og B var forberedt. Ingen deltakere var
+rekruttert, ingen nye casepar var produsert eller frosset, og ingen resultater
+var registrert.**
+
+## Resultattillegg 8. desember 2026
+
+[Selvstendig brukertest 8. desember](brukertest-2026-12-08/rapport.md) dokumenterer
+én ekstern deltaker, 5 av 5 oppgaver bestått uten hjelp og 11 minutter samlet.
+Det er en egen oppgavebasert brukertest. Prøve A for README, ren installasjon,
+full demo og testkjøring har fortsatt åpen S6-status. Prøve B mangler en
+sammenlignbar manuell referanse. De opprinnelige oppgavene og målereglene
+for prøve A og B gjelder fortsatt.
 
 ## Hva finnes allerede, og hva mangler?
 
@@ -235,8 +244,8 @@ grønn. Ved null gyldige par finnes ingen tidsgevinstberegning.
 
 ## Tomme rådatamaler og senere rapportering
 
-Fylles først under faktisk gjennomføring. «Ikke målt» er status nå for alle
-felt; det er ingen skjulte observasjoner i malene.
+Feltene under fylles med faktiske observasjoner for den aktuelle prøven.
+Felter uten registrering markeres som manglende eller ikke målt.
 
 ```text
 Studie-ID / protokollversjon / dato:

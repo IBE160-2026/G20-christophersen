@@ -2,7 +2,7 @@
 title: "PRD: Property Acquisition Agent"
 status: final
 created: 2026-10-10
-updated: 2026-11-19
+updated: 2026-12-08
 ---
 
 # PRD: Property Acquisition Agent
@@ -11,7 +11,7 @@ updated: 2026-11-19
 
 PAA hjelper en privat eiendomsinvestor i Norge med førstevurdering av ett boligutleieobjekt. Verdien er kontrollerbare dokumentkilder, etterprøvbar økonomi og synlige mangler før videre undersøkelser. Dette er gjeldende kravgrunnlag, avstemt 19. november mot produktkode i commit **6392918**, leveransekontroll i **6e3fbe6/3a26521** og faglærerens formative [PRD-tilbakemelding](tilbakemelding-prd.md) fra 12. november. Ingen produktkode er endret i denne revisjonen.
 
-**Final betyr ferdig kravrevisjon, ikke bestått produktakseptanse.** Dokumentdekning, uavhengig brukertest, S5 og menneskelig S6 er fortsatt begrenset eller uutført. Gjeldende krav står nedenfor; dokumenterte avvik står i [sentral oversikt](../../../implementation-artifacts/deferred-work.md). Historisk ordlyd finnes i samme filsti i commit **684e61d** og kan hentes med git show. Opprinnelige FR-/NFR-/S-/UJ-/K-ID-er beholdes. Nummererte kriterier nedenfor er revidert tekst; eldre story-AC og RT/BT/AT/TT-ID-er endres ikke i ettertid.
+**Final gjelder kravrevisjonen.** [Brukertesten 8. desember](../../../process/evaluering/brukertest-2026-12-08/rapport.md) dokumenterer 5 av 5 oppgaver bestått uten hjelp av én ekstern deltaker. Generell dokumentdekning, S5 og menneskelig S6 har fortsatt bevismangler. Dokumenterte avvik står i [sentral oversikt](../../../implementation-artifacts/deferred-work.md). Historisk ordlyd finnes i samme filsti i commit **684e61d** og kan hentes med git show. Opprinnelige FR-/NFR-/S-/UJ-/K-ID-er beholdes. Nummererte kriterier nedenfor er revidert tekst. Eldre story-AC og RT/BT/AT/TT-ID-er er bevart.
 
 ### Gjeldende status per krav
 
@@ -38,8 +38,8 @@ PAA hjelper en privat eiendomsinvestor i Norge med førstevurdering av ett bolig
 | FR-16 | Bevart | Tre anbefalinger med uendret prioritet i kode. |
 | FR-17 | Bevart | Kodebestemt begrunnelse og neste handling; ingen kjøpsbeslutning. |
 | FR-18 | Endret presentasjon | Investeringsoversikt først, kontrollert resultat separat; økonomi, teknisk og juridisk delgrunnlag skilles. |
-| NFR-1–NFR-4 | Konkretisert | Lokal arkitektur, ressursvern, nøkkelfri demo, personvern og konfigurasjon; menneskelig S6 gjenstår. |
-| NFR-5, S1–S6, K1–K3 | Mål bevart | S5-W1 er akseptert avvik, ikke bestått måling; nye planer er ikke resultater. |
+| NFR-1–NFR-4 | Konkretisert | Lokal arkitektur, ressursvern, nøkkelfri demo, personvern og konfigurasjon. NFR-2 støttes av de prøvde brukeroppgavene. Menneskelig S6 gjenstår. |
+| NFR-5, S1–S6, K1–K3 | Mål bevart | Brukertesten gir avgrenset støtte til S4. S5-W1 er akseptert avvik, og tidsbesparelse er fortsatt udokumentert. |
 
 ## Kildepresedens og hvorfor omfanget endret seg
 
@@ -220,7 +220,7 @@ Identisk kontrollert grunnlag gir identiske tall/regler uten nettverk. Feil, gje
 
 ### NFR-2: Forståelig desktop-flyt og tilgjengelighet
 
-Synlige etiketter/enheter, konkrete feltfeil, tastaturbetjening med synlig fokus, lesbar kontrast og tekstlig status skal gjøre kontrollflyten forståelig. Meningsbærende bilder har tekstalternativ. Relevante desktop-størrelser og zoom kontrolleres. Automatiserte UI-/komponenttester og dokumenterte manuelle kontroller er tekniske bevis; uavhengig førstegangsforståelse undersøkes separat i [testprotokollen](../../../process/evaluering/testprotokoll-del1-2026-11-19.md). Ingen full WCAG-sertifisering hevdes.
+Synlige etiketter/enheter, konkrete feltfeil, tastaturbetjening med synlig fokus, lesbar kontrast og tekstlig status skal gjøre kontrollflyten forståelig. Meningsbærende bilder har tekstalternativ. Relevante desktop-størrelser og zoom kontrolleres. Automatiserte UI-/komponenttester og dokumenterte manuelle kontroller er tekniske bevis. [Brukertesten 8. desember](../../../process/evaluering/brukertest-2026-12-08/rapport.md) støtter forståelighet for den ene deltakeren i de fem prøvde oppgavene. Tastatur, kontrast og skjermstørrelser vurderes i de separate UX-kontrollene. Ingen full WCAG-sertifisering hevdes.
 
 ### NFR-3: Lokal kjørbarhet og kostnadsfri demo
 
@@ -262,9 +262,9 @@ S1–S6 er bevarte prosjektmål; terskler er ikke senket for å passe eksisteren
 | S1 Beregninger | Alle beregnbare fasitverdier: ≤1 kr / ≤0,01 prosentpoeng. Terskler testes eksakt separat. | F1–F4, grense-/kostnads- og scenariofasit tester kode; beviser ikke fullstendige forutsetninger i vilkårlig PDF. |
 | S2 Dokumentfunn | Alle fasit-TG3 og minst 90 % TG2 med korrekt fysisk side; null oppdiktede funn. | Historiske kontrollerte livebevis gjelder den gamle adapteren. Lagret demo og lokale deltreff beviser ikke generell modellkvalitet eller komplett dokumentanalyse. |
 | S3 Regler/mangler | Alle definerte regelvarianter gir fasit, inklusive blank/null, konflikt, feil, TG3 og likhet. | Deterministiske tester; ufullstendig dokument blir ikke komplett av få treff. |
-| S4 Sporbarhet | Dokument/side og verdiopphav kan kontrolleres, endringer skilles og kostnader telles én gang. | Kildekontrakter og originalvisning prøves; kilde alene beviser ikke korrekt tolkning. |
-| S5 Tidsbruk | Median hovedanalyse ≤300 s og kontroll ≤600 s med faktiske synlige hendelser; feil/ufullførte rapporteres. | Ett historisk forsøk med mangelfull manuell referanse, [S5-W1](../../../implementation-artifacts/story-4-5-s5-waiver-2026-10-27.md). Ingen validert tidsbesparelse. |
-| S6 Kjørbarhet | Annen person følger README, fullfører demo og kjører lokale tester uten private filer/nøkler. | [Ren klon](../../../process/leveranse-2026-11-06/ren-klon.md) er AI-assistert teknisk bevis; annen-person-prøven er ikke utført. |
+| S4 Sporbarhet | Dokument/side og verdiopphav kan kontrolleres, endringer skilles og kostnader telles én gang. | [Brukertesten](../../../process/evaluering/brukertest-2026-12-08/rapport.md#oppgaver-og-akseptansestatus) gir avgrenset bevis for at originalkilder kan brukes i risikooppgaven. Kildekontrakter og originalvisning prøves også teknisk. |
+| S5 Tidsbruk | Median hovedanalyse ≤300 s og kontroll ≤600 s med faktiske synlige hendelser; feil/ufullførte rapporteres. | Ett historisk forsøk med mangelfull manuell referanse, [S5-W1](../../../implementation-artifacts/story-4-5-s5-waiver-2026-10-27.md). Brukertestens 11 minutter er samlet oppgavetid inklusive filsøk. S5 og tidsbesparelse er fortsatt uverifisert. |
+| S6 Kjørbarhet | Annen person følger README, fullfører demo og kjører lokale tester uten private filer/nøkler. | **Åpen.** [Ren klon](../../../process/leveranse-2026-11-06/ren-klon.md) er KI-assistert teknisk bevis. [Brukertesten](../../../process/evaluering/brukertest-2026-12-08/rapport.md#kjørbarhet-og-tid) dokumenterer selvstendig bruk. README-installasjon, full demo og testkjøring med en annen person gjenstår å verifisere. |
 
 ### Finansutvalg F1–F4
 

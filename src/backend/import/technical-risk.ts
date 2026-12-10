@@ -3,6 +3,7 @@ import type { DocumentImport, PdfSource } from '../../contracts/document-import.
 import type { RiskAnalysis, RiskFinding } from '../../contracts/property-risk.ts'
 import type { ImportBasis } from './local-plan.ts'
 import { extractTechnicalSummary, isTechnicalComponent, technicalLines } from './technical-summary.ts'
+import { extractReportRows } from './technical-report-rows.ts'
 
 const identifier = (basis: ImportBasis, page: number, start: number, kind: string) =>
   createHash('sha256').update(`${basis.hash}:${page}:${start}:${kind}`).digest('hex').slice(0, 24)
@@ -129,7 +130,7 @@ export function extractExplicitTechnicalFindings(basis: ImportBasis): DocumentIm
         source: origin, original: { findingId, description, grade, source: origin, uncertainties: [] } })
     }
   }
-  return findings
+  return [...findings, ...extractReportRows(basis)].slice(0, 200)
 }
 
 /** Local evidence discovery is always partial, independently of report confirmation.
@@ -140,6 +141,7 @@ export function analyzeTechnicalRisks(basis: ImportBasis): RiskAnalysis {
   const longPages = new Set<number>()
   const unexaminedBlocks: { page: number; start: number; end: number }[] = []
   const explicitFindings = extractExplicitTechnicalFindings(basis)
+  const displayedExplicitFindings = new Set<string>()
   const limitations = [
     'Lokal analyse finner eksplisitte tekniske avvik og manglende undersøkelser. Den beviser ikke fullstendig TG2/TG3-dekning.',
     'Grafiske grader, tabeller, sammendrag og fortsettelser må kontrolleres i originalrapporten. Ukjent grad er ikke TG0.',
@@ -183,7 +185,9 @@ export function analyzeTechnicalRisks(basis: ImportBasis): RiskAnalysis {
       const completeDescription = explicit?.sources.length && explicit.sources.length > 1 ? explicit.description : description
       const title = status === 'not-investigated' ? unexaminedTitle(completeDescription, component) : component ?? description.split(/\r?\n/, 1)[0]!.replace(/^[•*−\s-]+/u, '').slice(0, 140)
       if (status === 'not-investigated') unexaminedBlocks.push({ page: page.pdfPage, start: match.index, end })
+      const count = findings.length
       add(page.pdfPage, match.index, end, status, title, completeDescription.slice(0, 2000), explicit?.grade ?? null, component, contextSources)
+      if (explicit && findings.length > count) displayedExplicitFindings.add(explicit.findingId)
     }
     for (const match of page.text.matchAll(/[^.!?]+(?:[.!?](?=\s|$)|$)/gu)) {
       const indicator = unexaminedPattern.exec(match[0])
@@ -212,7 +216,7 @@ export function analyzeTechnicalRisks(basis: ImportBasis): RiskAnalysis {
     }
   }
   for (const finding of explicitFindings) {
-    if (findings.some(item => item.sources.some(itemSource => finding.sources.some(findingSource => itemSource.pdfPage === findingSource.pdfPage && itemSource.start >= findingSource.start && itemSource.start < findingSource.end)))) continue
+    if (displayedExplicitFindings.has(finding.findingId)) continue
     const first = finding.sources[0]!
     add(first.pdfPage, first.start, first.end, 'documented', finding.component, finding.description, finding.grade, finding.component, finding.sources.slice(1))
   }

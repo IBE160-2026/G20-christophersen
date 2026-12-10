@@ -281,3 +281,54 @@ describe('eksplisitte avviksfortsettelser mellom fysiske sider', () => {
     expect(extractExplicitTechnicalFindings(codeFirstBasis([first.replace('Fortsetter', 'Vinduer\nFortsetter'), next]))).toEqual([])
   })
 })
+
+describe('grader i rapportens observasjoner og sammendrag', () => {
+  const reportPage = (body: string, number: number, total = 3) =>
+    `EIERSKIFTERAPPORT\nTilstandsrapport\n${body}\nSide ${number} av ${total}\n`
+
+  it('knytter eksplisitt grad til observasjonen og beholder fysiske sider og ufullstendig dekning', async () => {
+    const basis = codeFirstBasis([
+      'Salgsoppgave.',
+      reportPage('Bad – Gulv TG2 – Vesentlige avvik', 1),
+      reportPage('OBSERVASJON\nFlisen har en skarp kant.\nÅRSAK\nNivåforskjell.\n2. Tak (TG3) TG3 – Store avvik\nOBSERVASJON\nDet er registrert fuktskader.', 2),
+      reportPage('OBSERVASJON (FORTS.)\nEn bjelke er svekket.\nRISIKO\nVanninntrengning.', 3),
+    ])
+    const result = await createCodeFirstImport(basis)
+    expect(result.technical.findings.map(item => [item.component, item.grade, item.sources.map(source => source.pdfPage)])).toEqual([
+      ['Bad – Gulv', 'TG2', [2, 3]], ['Tak', 'TG3', [3, 4]],
+    ])
+    expect(result.technical.findings[1]!.description).toBe('Det er registrert fuktskader.\nEn bjelke er svekket.')
+    expect(result.propertyRisk?.technical.findings.filter(item => item.grade)).toHaveLength(2)
+    expect(result.coverage.technical.status).toBe('incomplete')
+    for (const finding of result.technical.findings) for (const source of finding.sources) {
+      expect(basis.pages[source.pdfPage - 1]!.text.slice(source.start, source.end)).toBe(source.quote)
+    }
+  })
+
+  it('krever samme rapportformat, sammenhengende sidenummer og entydig grad', () => {
+    const basis = codeFirstBasis([
+      'Tak TG3 – Store avvik\nOBSERVASJON\nDet er registrert skade.\nÅRSAK',
+      reportPage('Bad TG2 – Vesentlige avvik', 1),
+      reportPage('OBSERVASJON\nAvvik i en annen del.\nÅRSAK\nVinduer (TG2) TG3 – Store avvik\nOBSERVASJON\nFeil grad.\nÅRSAK', 3),
+    ])
+    expect(extractExplicitTechnicalFindings(basis)).toEqual([])
+  })
+
+  it('viser uttrykkelige grader i sammendrag som kildeopplysninger, adskilt fra rapportfunn', async () => {
+    const basis = codeFirstBasis([
+      'PÅ DENNE EIENDOMMEN HAR FØLGENDE FÅTT\nTG3 - STORE ELLER ALVORLIGE AVVIK:\nVÅTROM\n- Vaskerom - Sluk\nDet er registrert skade.\n>Konsekvens/ tiltak: Utbedre.\nPÅ DENNE EIENDOMMEN HAR FØLGENDE FÅTT\nTG2 - AVVIK SOM KAN KREVE TILTAK:\n- Bad - Overflater gulv\nGulvet har sprekker.\nOpplistingen over er ikke uttømmende.\n- Bad - Urelatert tekst\nDenne raden tilhører neste del.',
+      'Nedenfor listes derfor i stikkordsform de avvikene ved\nboligen som har fått tilstandsgrad 2 (TG2) eller 3 (TG3).\nTG3:\nSTORE ELLER ALVORLIGE AVVIK\nInnvendig > Etasjeskille\nDet er målt skjevhet.\nTG2:\nUtvendig > Tak\nAlder på taktekkingen.',
+      'EIERSKIFTERAPPORT™\nwww.bmtf.no\nTAKSTMANNENS VURDERING VED TG2:\n7.1.2 Våtrom Overflate gulv\nDet er registrert sprekker.',
+      'TG3 - STORE ELLER ALVORLIGE AVVIK:\n- Bad - Membran\nDette er en generell gradforklaring.',
+    ])
+    const result = await createCodeFirstImport(basis)
+    expect(result.technical.findings).toEqual([])
+    expect(result.coverage.technical.status).toBe('incomplete')
+    expect(result.propertyRisk?.technical.findings.filter(item => item.grade).map(item => [item.grade, item.evidenceKind, item.title, item.sources[0]!.pdfPage])).toEqual([
+      ['TG3', 'summary', 'Vaskerom - Sluk', 1],
+      ['TG2', 'summary', 'Bad - Overflater gulv', 1],
+      ['TG3', 'summary', 'Innvendig > Etasjeskille', 2],
+      ['TG2', 'summary', 'Våtrom Overflate gulv', 3],
+    ])
+  })
+})

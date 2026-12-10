@@ -1,3 +1,4 @@
+import type { ScreeningDraft } from './investment/InvestmentOverview.tsx'
 import { useEffect, useRef } from 'react'
 import type { Dispatch } from 'react'
 import type { SessionState, SessionAction } from './state/session.ts'
@@ -12,8 +13,8 @@ import { selectResult } from './state/result.ts'
 import { FinancialInput } from './screens/FinancialInput.tsx'
 import { isFinancialConfirmed } from './state/session.ts'
 
-export function ControlWorkspace({ session, dispatch, importClient, client, listingClient }: {
-  session: SessionState; dispatch: Dispatch<SessionAction>; importClient: ImportClient; client: ReportClient; listingClient: ListingClient
+export function ControlWorkspace({ session, dispatch, importClient, client, listingClient, screeningDraft }: {
+  session: SessionState; dispatch: Dispatch<SessionAction>; importClient: ImportClient; client: ReportClient; listingClient: ListingClient; screeningDraft?: ScreeningDraft | null
 }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const previousStep = useRef(session.currentStep)
@@ -42,7 +43,7 @@ export function ControlWorkspace({ session, dispatch, importClient, client, list
             }}>
               <span className="step-number" aria-hidden="true">1</span>
               <span><span className="step-name">Tallgrunnlag</span>
-                <span className="step-status">Trinn 1 · {financialStep ? 'Gjeldende' : 'Fullført'}{session.changedFields.length ? ' · Endret — må oppdateres' : ''}</span></span>
+                <span className="step-status">{confirmed ? 'Bekreftet' : 'Må bekreftes'}</span></span>
             </a>
           </li>
           {[
@@ -57,16 +58,17 @@ export function ControlWorkspace({ session, dispatch, importClient, client, list
             const current = (step.number === 2 && session.currentStep === 'tilstandsrapport') || (step.number === 3 && session.currentStep === 'kontroller-funn') || (step.number === 4 && resultStep)
             return <li className={`step${current ? ' step-current' : ''}`} key={step.number}>
               <button className="step-control" type="button" aria-current={current ? 'step' : undefined}
-                aria-disabled={available ? undefined : 'true'} aria-describedby={available ? undefined : `step-${step.number}-reason`}
+                aria-label={`${step.name} Trinn ${step.number}`} aria-disabled={available ? undefined : 'true'}
+                aria-describedby={available ? undefined : `step-${step.number}-reason`}
                 onClick={() => { if (available) {
                   dispatch({ type: 'navigate', step: step.number === 4 ? 'resultat' : step.number === 3 ? 'kontroller-funn' : 'tilstandsrapport' })
                   if (current) heading.current?.focus()
                 } }}>
                 <span className="step-number" aria-hidden="true">{step.number}</span>
                 <span><span className="step-name">{step.name}</span>
-                  <span className="step-status">Trinn {step.number} · {step.number === 4 && result.status === 'historical' ? 'Utdatert — må oppdateres' : current ? `${step.number === 4 && result.status === 'historical' ? 'Utdatert — må oppdateres' : 'Gjeldende'}${completed ? ' · Fullført' : ''}` : completed ? 'Fullført' : available ? 'Gjenstår · Tilgjengelig' : 'Gjenstår · Utilgjengelig'}</span></span>
+                  <span className="step-status">{step.number === 4 && result.status === 'historical' ? 'Utdatert' : completed ? 'Fullført' : current ? 'Pågår' : available ? 'Klar' : 'Venter'}</span></span>
               </button>
-              {!available && <p className="step-reason meta" id={`step-${step.number}-reason`}>{step.reason}</p>}
+              {!available && <p className="visually-hidden" id={`step-${step.number}-reason`}>{step.reason}</p>}
             </li>
           })}
         </ol>
@@ -77,12 +79,17 @@ export function ControlWorkspace({ session, dispatch, importClient, client, list
         <div className="screen-heading">
           <div>
             <h1 id={session.currentStep} tabIndex={-1} ref={heading}>{financialStep ? 'Tallgrunnlag' : resultStep ? 'Resultat' : session.currentStep === 'kontroller-funn' ? 'Kontroller funn' : 'Tilstandsrapport'}</h1>
-            <p>{financialStep ? 'Samle og kontroller tall, perioder og kilder for ett boligutleieobjekt.' : resultStep ? 'Samlet screening med kontrollerbart grunnlag og neste handling.' : 'Velg rapport og kontroller gjeldende analysegrunnlag.'}</p>
+            <p>{financialStep ? 'Bekreft beløpene som skal brukes i den kontrollerte vurderingen.' : resultStep ? 'Se hva som avgjorde anbefalingen.' : session.currentStep === 'kontroller-funn' ? 'Velg et funn for å åpne originalsiden og kontrollere det.' : 'Kontroller hvilken rapport som gjelder, og at hele rapporten er lest.'}</p>
           </div>
           <span className="status-label">{resultStep ? result.status === 'historical' ? 'Utdatert / Må bekreftes på nytt' : result.label : status}</span>
         </div>
-        {financialStep ? <><ProspectusImport session={session} dispatch={dispatch} client={importClient} role="prospectus" /><FinancialInput financial={session.financial} sources={session.sources} costItems={session.costItems} session={session} dispatch={dispatch} listingClient={listingClient} /></>
-          : resultStep ? <ScreeningResult session={session} dispatch={dispatch} /> : <ReportAnalysis session={session} dispatch={dispatch} client={client} importClient={importClient} />}
+        {financialStep ? <>
+          <FinancialInput financial={session.financial} sources={session.sources} costItems={session.costItems} session={session} dispatch={dispatch} listingClient={listingClient} screeningDraft={screeningDraft} />
+          <details className="control-disclosure" open={!screeningDraft || undefined}>
+            <summary>Salgsoppgave og dokumentgrunnlag</summary>
+            <ProspectusImport session={session} dispatch={dispatch} client={importClient} role="prospectus" />
+          </details>
+        </> : resultStep ? <ScreeningResult session={session} dispatch={dispatch} /> : <ReportAnalysis session={session} dispatch={dispatch} client={client} importClient={importClient} />}
       </main>
     </div>
   )

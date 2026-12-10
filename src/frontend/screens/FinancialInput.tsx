@@ -1,3 +1,8 @@
+import Big from 'big.js'
+import type { ScreeningDraft } from '../investment/InvestmentOverview.tsx'
+import { formatFinancialDecimal } from '../../presentation/finance.ts'
+import { calculateFinancialMetrics } from '../../domain/finance.ts'
+import { parseFinancialDecimal } from '../../domain/validation.ts'
 import type { ListingClient } from '../analysis/listing-client.ts'
 import { useEffect, useRef } from 'react'
 import type { Dispatch } from 'react'
@@ -18,8 +23,9 @@ const fields: { id: FinancialField; label: string; description: string; unit: st
   { id: 'Ymin', label: 'Minimumskrav til nettoyield', description: 'Ditt eget avkastningskrav i prosent.', unit: '%' },
 ]
 
-export function FinancialInput({ financial, sources, costItems, dispatch, session }: {
+export function FinancialInput({ financial, sources, costItems, dispatch, session, screeningDraft }: {
   listingClient?: ListingClient
+  screeningDraft?: ScreeningDraft | null
   financial: RegisteredFinancialInput
   sources: FinancialSources
   costItems: CostItem[]
@@ -32,6 +38,30 @@ export function FinancialInput({ financial, sources, costItems, dispatch, sessio
   const attemptValidation = validateFinancialBasis(candidate)
   const assessment = evaluateKnownDeficiencies({ financialBasis: candidate })
   const confirmed = isFinancialConfirmed(session)
+  const metrics = calculateFinancialMetrics(candidate)
+  const netto = metrics.netYield.value
+  const cash = metrics.cashFlowBeforeTax.value
+  const previewNet = netto?.kind === 'ratio' ? `${formatFinancialDecimal(new Big(netto.numerator).times('100').div(netto.denominator).toFixed(2))} %` : 'Mangler grunnlag'
+  const previewCash = cash?.kind === 'amount' ? `${formatFinancialDecimal(new Big(cash.amount).div('12').toFixed(0))} kr/mnd` : 'Mangler grunnlag'
+  const scenarioValues = screeningDraft ? ([
+    ['L', screeningDraft.year ? screeningDraft.L : null], ['D', screeningDraft.year ? screeningDraft.D : null],
+    ['J', screeningDraft.year ? screeningDraft.J : null], ['Ymin', screeningDraft.minimumYield],
+  ] as const).filter(([field, value]) => value !== null && parseFinancialDecimal(value) !== null
+    && !parseFinancialDecimal(value)?.startsWith('-') && !financial[field].confirmed && !sources[field].conflict
+    && (financial[field].rawValue !== value || attemptValidation.fields[field].issues.length > 0)) : []
+  const copyScenario = () => {
+    for (const [field, value] of scenarioValues) {
+      if (value === null) continue
+      dispatch({ type: 'register-value', field, rawValue: value })
+      dispatch({ type: 'register-source', field, source: { kind: 'assumption', description: 'Kopiert fra scenarioet i investeringsoversikten.', conflict: null } })
+      if (field !== 'Ymin' && screeningDraft?.year) {
+        dispatch({ type: 'register-period', field, period: 'year' })
+        dispatch({ type: 'register-year', field, year: screeningDraft.year })
+      }
+      if (field === 'L') dispatch({ type: 'register-rent-nature', rentNature: 'expected' })
+    }
+  }
+  const costDetails = <CostBreakdownInput financial={financial} result={validation.costBreakdown} issues={validation.issues} dispatch={dispatch} />
   const focusedAttempt = useRef(session.confirmationAttempts)
   useEffect(() => {
     if (focusedAttempt.current === session.confirmationAttempts) return
@@ -57,9 +87,14 @@ export function FinancialInput({ financial, sources, costItems, dispatch, sessio
   return (
     <section className="financial-input" aria-labelledby="registration-title">
       <div className="registration-intro">
-        <h2 id="registration-title">Registrer finansverdier</h2>
-        <p>Oppgi dine tall for ett boligutleieobjekt. Velg periode og år for leie, drift og gjeldsbetjening.</p>
-        <p className="meta">Opplysningene beholdes mens siden er åpen. Oppdatering eller lukking av siden avslutter økten.</p>
+        <h2 id="registration-title">Økonomiske forutsetninger</h2>
+        <p>For hvert beløp trenger PAA å vite hvor tallet kommer fra. Leie, drift og gjeldsbetaling må gjelde samme år.</p>
+        {scenarioValues.length > 0 && <button className="secondary-action" type="button" onClick={copyScenario}>Kopier tall fra investeringsoversikten</button>}
+        <dl className="control-preview" aria-label="Forhåndsvisning av tallene" aria-live="polite">
+          <div><dt>Avkastning etter drift</dt><dd data-testid="control-preview-net">{previewNet}</dd></div>
+          <div><dt>Kontantstrøm før skatt</dt><dd data-testid="control-preview-cash">{previewCash}</dd></div>
+        </dl>
+        {cash === null && metrics.cashFlowBeforeTax.issues[0] && <p className="meta">{metrics.cashFlowBeforeTax.issues[0].action}</p>}
       </div>
       {fields.map(({ id, label, description, unit }) => {
         const value = financial[id]
@@ -126,13 +161,13 @@ export function FinancialInput({ financial, sources, costItems, dispatch, sessio
                   />
                 </div>
               </div>
-            ) : <p className="meta unchanged-period">{id === 'P' ? 'Totalpris for objektet' : 'Minimumskrav i prosent'}</p>}
+            ) : <div className="unchanged-period" aria-hidden="true" />}
             <SourceNote field={id} value={value.rawValue} sources={sources} issues={validation.fields[id].issues} errorDescription={`${sourceErrors} ${visibleIssues.some((issue) => issue.target === 'source') ? `field-issues-${id}` : ''}`.trim()} dispatch={dispatch} />
             <div className="field-review">
               {(id === 'L' || id === 'D' || id === 'J') && <p className="meta" id={`normalization-${id}`}>
                 {validation.fields[id].normalization
                   ? `Registrert ${value.rawValue} NOK × ${validation.fields[id].normalization.factor} = ${validation.fields[id].normalization.annualValue} NOK/år · ${validation.fields[id].normalization.year}.`
-                  : 'Årsverdi kan ikke fastsettes før verdi, kjent periode og år er oppgitt.'}
+                  : 'Oppgi beløp, periode og år for å beregne årsverdien.'}
               </p>}
               {validation.fields[id].decimal === '0' && id !== 'P' && <label className="zero-confirmation" htmlFor={`zero-${id}`}>
                 <input type="checkbox" id={`zero-${id}`} checked={session.explicitZeros.includes(id)}
@@ -147,10 +182,12 @@ export function FinancialInput({ financial, sources, costItems, dispatch, sessio
           </div>
         )
       })}
-      <CostBreakdownInput financial={financial} result={validation.costBreakdown} issues={validation.issues} dispatch={dispatch} />
+      {screeningDraft ? <details className="control-disclosure" open={costItems.length > 0 || undefined}>
+        <summary>Spesifiser kostnadsinnhold ved behov</summary>
+        {costDetails}
+      </details> : costDetails}
       <div className="registration-note">
-        <p>Registrering alene er ikke bekreftelse. En blank verdi er ikke 0; null krever eksplisitt bekreftelse før bruk.</p>
-        <p>Kontroller verdier, periode/år, kilder og kostnadsinnhold over før du bekrefter. Bekreftelsen gjelder dette gjeldende grunnlaget.</p>
+        <p>Tomme felt betyr ukjent. Bekreft eksplisitt hvis et beløp er 0.</p>
         <button id="confirm-financial" className="primary-action" type="button" onClick={() => dispatch({ type: 'confirm-financial' })}>Bekreft tallgrunnlaget</button>
         <p role="status" aria-live="polite" id="confirmation-status">{confirmed ? 'Tallgrunnlaget er bekreftet. Tilstandsrapport er tilgjengelig.'
           : session.changedFields.length ? `Endret grunnlag: ${session.changedFields.join(', ')}. Kontroller og bekreft på nytt.`

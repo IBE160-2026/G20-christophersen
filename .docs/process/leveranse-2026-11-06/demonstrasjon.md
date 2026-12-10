@@ -7,7 +7,7 @@ Dette er en repeterbar oppskrift med forhåndsdefinerte forventninger. Fersk AI-
 ## Investeringsoversikt og originalkilder
 
 1. Åpne `http://127.0.0.1:3000` (eller valgt port). Last opp [mixed-12.pdf](../../../tests/fixtures/sales-prospectus/mixed-12.pdf).
-2. Vent på «Dokumentuttrekk klart.» Prisgrunnlaget er **3 200 000 kr** inklusive 200 000 kr fellesgjeld. Kontantbehovet inklusive omkostninger er **3 075 000 kr**; totalt kapitalbehov er **3 275 000 kr**. Ukjent leie skal ikke få et oppdiktet tall.
+2. Vent på «Dokumentuttrekk klart.» Prisgrunnlaget er **3 200 000 kr** inklusive 200 000 kr fellesgjeld. Kontantbehovet inklusive omkostninger er **3 075 000 kr**; totalt kapitalbehov er **3 275 000 kr**. Den versjonerte eksempel-PDF-en starter med egne fiktive leie- og driftstall. For andre PDF-er vises ukjent leie som ukjent når hverken grunnlag eller relevant statistisk referanse finnes.
 3. Åpne **Juster leie og drift ↗**, oppgi årsleie **252 000**, årsdrift **48 000** og år **2026**, og velg **Bruk som ubekreftede forutsetninger**. Månedsfeltene viser da **21 000** og **4 000**. År 2026 er nødvendig for å bruke testdokumentets fellesgjeldsbetaling i samme årsgrunnlag; direkte månedsjustering alene kan ellers vise ukjent kontantstrøm. Sett egenkapital **1 000 000**, rente **5,5 %**, løpetid **25 år**. Tallene er fiktive brukerforutsetninger. Bruttoyield = 252 000 / 3 200 000 = **7,875 %**; NOI = 252 000 − 48 000 = **204 000 kr/år**; nettoyield = **6,375 %**. Kontantstrøm blir ca. **3 258 kr/mnd**, etter privat annuitet og årlig fellesgjeldsbetaling 12 000. Yield vises avrundet til **7,88 / 6,38 %**.
 4. Endre rente. Kontantstrøm endres; yield er uendret. Blank drift eller ugyldig finansiering skal gi en konkret mangel og ukjent avhengig nøkkeltall. Nullrente er gyldig når øvrig grunnlag finnes.
 5. Fold ut **Beløp og kildegrunnlag** og åpne originalkilde. Åpne juridiske/tekniske funn og **Se alle funn og kilder**. Takets TG3 står på **fysisk PDF-side 10 / trykt side 6**; sammendrag på fysisk side 2 er et ekstra belegg. To like beskrivelser i ulike bad må ikke bli ett forhold. Lukk PDF med Esc og kontroller fokusretur.
@@ -17,7 +17,7 @@ Dette er en repeterbar oppskrift med forhåndsdefinerte forventninger. Fersk AI-
 
 ## Alle tre anbefalingene med salgsoppgaven
 
-Start et nytt, uavhengig case med sideoppdatering mellom variantene, og last opp `mixed-12.pdf` igjen. Fra dagens oversikt åpner **Kontroller grunnlaget for screening** den separate flaten **Tallgrunnlag**. Etter beregning viser **Førstevurdering** utfallet på oversikten.
+Start et nytt, uavhengig case med sideoppdatering mellom variantene, og last opp `mixed-12.pdf` igjen. Fra dagens oversikt åpner **Kontroller grunnlaget for screening** den separate flaten **Tallgrunnlag**. Oversikten viser den løpende **Foreløpig førstevurdering** og gir tilgang til det separate, kontrollerte resultatet.
 
 | Variant | P | L kr/år | D kr/år | J kr/år | Ymin | TG3 etter kontroll | Fasit |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |

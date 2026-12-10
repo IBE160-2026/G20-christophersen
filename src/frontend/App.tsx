@@ -9,6 +9,7 @@ import { ControlWorkspace } from './ControlWorkspace.tsx'
 import { useRentEstimate } from './investment/useRentEstimate.ts'
 import { selectProperty } from './investment/property.ts'
 import { InvestmentOverview } from './investment/InvestmentOverview.tsx'
+import type { ScreeningDraft } from './investment/InvestmentOverview.tsx'
 import type { ScenarioControls } from '../domain/financial-scenario.ts'
 import { defaultScenarioFinancing } from '../domain/financing.ts'
 import { selectScenarioBasis } from './state/scenario.ts'
@@ -40,6 +41,9 @@ export default function App({ mode = 'demo' }: { mode?: 'demo' | 'live' }) {
     annualInterest: registeredFinancing.annualInterest || defaults.annualInterest,
     months: registeredFinancing.months || defaults.months,
   }
+  const [minimumDraft, setMinimumDraft] = useState<{ key: string; value: string } | null>(null)
+  const minimumYield = minimumDraft?.key === objectKey ? minimumDraft.value : session.financial.Ymin.rawValue || '6'
+  const [screeningDraft, setScreeningDraft] = useState<{ key: string; draft: ScreeningDraft } | null>(null)
   const overview = useRef<HTMLButtonElement>(null)
   useEffect(() => () => { importClient.abort(); client.abort() }, [importClient, client])
   useEffect(() => {
@@ -52,7 +56,8 @@ export default function App({ mode = 'demo' }: { mode?: 'demo' | 'live' }) {
     if (action.type === 'navigate') setControlsOpen(true)
     dispatch(action)
   }, [])
-  const open = (section: 'basis' | 'report' | 'result' = 'basis') => {
+  const open = (section: 'basis' | 'report' | 'result' = 'basis', draft?: ScreeningDraft) => {
+    setScreeningDraft(draft ? { key: objectKey, draft } : null)
     const step = section === 'result' && session.resultSnapshot ? 'resultat'
       : section === 'report' && isFinancialConfirmed(session) ? 'tilstandsrapport' : 'tallgrunnlag'
     dispatch({ type: 'navigate', step })
@@ -62,7 +67,7 @@ export default function App({ mode = 'demo' }: { mode?: 'demo' | 'live' }) {
   return <div className="investment-shell">
     {controlsOpen ? <>
       <div className="control-heading app-header"><button type="button" className="quiet-button" onClick={() => { setControlsOpen(false); window.scrollTo(0, 0); requestAnimationFrame(() => overview.current?.focus()) }}>← Tilbake til investeringsoversikten</button><span className="meta">{localDocumentImport ? 'Offline · lokalt dokumentuttrekk' : analysisModeLabel(session.report.mode)}</span></div>
-      <ControlWorkspace session={session} dispatch={controlDispatch} importClient={importClient} client={client} listingClient={listingClient} />
-    </> : <InvestmentOverview rent={rent} session={session} dispatch={dispatch} importClient={importClient} listingClient={listingClient} onOpen={open} overviewRef={overview} controls={controls} onControls={controls => setScenarioDraft({ key: objectKey, controls })} rentOverride={rentOverride} onScenarioRent={monthly => setRentDraft({ key: rentKey, monthly })} operatingOverride={operatingOverride} onScenarioOperating={monthly => setOperatingDraft({ key: operatingKey, monthly })} />}
+      <ControlWorkspace session={session} dispatch={controlDispatch} importClient={importClient} client={client} listingClient={listingClient} screeningDraft={screeningDraft?.key === objectKey ? screeningDraft.draft : null} />
+    </> : <InvestmentOverview rent={rent} session={session} dispatch={dispatch} importClient={importClient} listingClient={listingClient} onOpen={open} overviewRef={overview} controls={controls} onControls={controls => setScenarioDraft({ key: objectKey, controls })} rentOverride={rentOverride} onScenarioRent={monthly => setRentDraft({ key: rentKey, monthly })} minimumYield={minimumYield} onMinimumYield={value => setMinimumDraft({ key: objectKey, value })} operatingOverride={operatingOverride} onScenarioOperating={monthly => setOperatingDraft({ key: operatingKey, monthly })} />}
   </div>
 }

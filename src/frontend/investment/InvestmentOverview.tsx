@@ -14,7 +14,10 @@ import { useFinancialScenario } from './useFinancialScenario.ts'
 import { selectScenarioBasis } from '../state/scenario.ts'
 import { selectResult } from '../state/result.ts'
 import { sourceTarget } from '../pdf/source-page.ts'
-import { currentFinding, reportDeficiencies } from '../state/report.ts'
+import { currentFinding, currentTg3Findings } from '../state/report.ts'
+import { validateTg3Resolution } from '../../domain/tg3-resolution.ts'
+import { propertyIdentityStatus } from '../../domain/document-import.ts'
+import { assessScenario } from './scenario-screening.ts'
 import { isFinancialConfirmed } from '../state/session.ts'
 import { AssumptionsForm } from './AssumptionsForm.tsx'
 import { selectProperty } from './property.ts'
@@ -32,12 +35,15 @@ import { formatFinancialDecimal } from '../../presentation/finance.ts'
 const Decimal = Big(); Decimal.strict = true
 const number = (value: string | null, decimals = 0) => value === null ? '—' : formatFinancialDecimal(new Decimal(value).toFixed(decimals, Decimal.roundHalfUp))
 
-export function InvestmentOverview({ rent, session, dispatch, importClient, onOpen, overviewRef, controls, onControls, rentOverride = null, onScenarioRent, operatingOverride = null, onScenarioOperating }: {
+export interface ScreeningDraft { L: string | null; D: string | null; J: string | null; year: string | null; minimumYield: string }
+
+export function InvestmentOverview({ rent, session, dispatch, importClient, onOpen, overviewRef, controls, onControls, rentOverride = null, onScenarioRent, operatingOverride = null, onScenarioOperating, minimumYield = '6', onMinimumYield }: {
   rent: RentState & { retry: () => void }; session: SessionState; dispatch: Dispatch<SessionAction>; importClient: ImportClient; listingClient: ListingClient
-  onOpen: (section?: 'basis' | 'report' | 'result') => void; overviewRef: RefObject<HTMLButtonElement | null>
+  onOpen: (section?: 'basis' | 'report' | 'result', scenario?: ScreeningDraft) => void; overviewRef: RefObject<HTMLButtonElement | null>
   controls: ScenarioControls; onControls: (controls: ScenarioControls) => void
   rentOverride?: string | null; onScenarioRent?: (monthly: string) => void
   operatingOverride?: string | null; onScenarioOperating?: (monthly: string) => void
+  minimumYield?: string; onMinimumYield?: (value: string) => void
 }) {
   const property = selectProperty(session), slot = session.prospectus.prospectus
   const risks = selectPropertyRisks(session)
@@ -71,10 +77,19 @@ export function InvestmentOverview({ rent, session, dispatch, importClient, onOp
   const visualTg3 = visualDetails.filter(item => item.grade === 'TG3').length, visualTg2 = visualDetails.filter(item => item.grade === 'TG2').length
   const activeImport = session.prospectus.report.outcome ?? property.outcome
   const coverage = activeImport?.coverage.technical.status
-  const incompleteReport = result.status === 'not-calculated' && !pendingReport && property.outcome
-    && coverage && coverage !== 'complete' ? reportDeficiencies(session.report) : null
-  const reportMissing = incompleteReport?.status === 'information-required' ? incompleteReport : null
-  const reportComplete = !staleProperty && !pendingReport && session.report.status === 'completed' && (!coverage || coverage === 'complete')
+  const reportComplete = !staleProperty && !pendingReport && session.report.status === 'completed' && coverage === 'complete' && session.report.documentImportGate?.coverageComplete === true
+  const identity = property.outcome ? propertyIdentityStatus(property.outcome, session.prospectus.report.outcome) : null
+  const separateNeedsCheck = session.prospectus.report.outcome !== null && identity !== 'match' && !session.prospectus.identityChecked
+  const unresolved = currentTg3Findings(session.report).filter(item => !validateTg3Resolution(item.current, item.resolution).applicable)
+  const reportIssues = [
+    coverage === 'missing' ? 'Tilstandsrapporten mangler.' : !reportComplete ? 'Tilstandsrapporten er ufullstendig eller ikke ferdig lest.' : null,
+    identity === 'conflict' || separateNeedsCheck ? 'Kontroller at rapporten gjelder denne boligen.' : null,
+    uncertain > 0 ? 'Noen rapportfunn er usikre.' : null,
+    ...unresolved.map(item => `Uavklart TG3: ${item.current.description}`),
+    (summaryTg3 > 0 || visualTg3 > 0) && tg3 === 0 ? 'En kilde omtaler TG3 som ikke er avklart i rapportuttrekket.' : null,
+  ].filter(issue => issue !== null)
+  const liveAssessment = property.outcome ? assessScenario(scenario, minimumYield, pending, automaticPartialCosts, reportIssues) : null
+  const openBasis = () => onOpen('basis', { L: basis.L, D: automaticPartialCosts ? null : basis.D, J: scenario.J, year: basis.year, minimumYield })
   const reportStatus = staleProperty ? 'Gjeldende dokumentgrunnlag mangler'
     : pendingReport ? 'Ny rapport er ikke ferdig importert'
       : coverage === 'missing' || session.report.status === 'missing' ? 'Rapport mangler'
@@ -111,6 +126,29 @@ export function InvestmentOverview({ rent, session, dispatch, importClient, onOp
       <div><span className="mode-label">{property.outcome ? property.outcome.economy.analysis?.provenance === 'saved-same-document' ? 'Lagret analyse · samme dokument' : property.outcome.economy.analysis?.provenance === 'live-document' ? 'KI-analyse · dette dokumentet' : 'Offline · lokalt dokumentuttrekk' : session.report.mode === 'demo' ? 'Demo · lagret KI-uttrekk' : 'Live · operatørstyrt analyse'}</span><button type="button" className="primary-action" onClick={upload}>{property.outcome ? 'Bytt salgsoppgave ↗' : 'Last opp salgsoppgave ↗'}</button></div>
     </header>
     <main className="investment-main">
+      {liveAssessment && <section className="assessment-strip" aria-labelledby="assessment-heading">
+        <div className="assessment-copy">
+          <span className="eyebrow">FORELØPIG FØRSTEVURDERING</span>
+          <h2 id="assessment-heading" aria-live="polite">{liveAssessment.recommendation}</h2>
+          {liveAssessment.reasons.length > 0 && <ul className="assessment-reasons">{liveAssessment.reasons.map(reason => <li key={reason}>{reason}</li>)}</ul>}
+          <p data-testid="scenario-screening-finance">{liveAssessment.financeMessage}</p>
+          <p className="metric-caption">Oppdateres når du justerer scenarioet. Gjelder om boligen bør undersøkes videre.</p>
+        </div>
+        <div className="risk-summary">
+          <label className="assessment-minimum" htmlFor="scenario-minimum-yield">Minste avkastning etter drift
+            <span><input id="scenario-minimum-yield" inputMode="decimal" value={minimumYield} onChange={event => onMinimumYield?.(event.target.value)} /> %</span>
+          </label>
+          <span>{reportStatus}</span>
+          {extraction && <span>{tg3} TG3 · {tg2} TG2 i rapportuttrekket</span>}
+          {summaryTg3 + summaryTg2 > 0 && <span>{summaryTg3} TG3 · {summaryTg2} TG2 fra sammendrag</span>}
+          {visualTg3 + visualTg2 > 0 && <span>{visualTg3} TG3 · {visualTg2} TG2 fra lokal bildeanalyse</span>}
+          <div className="assessment-links">
+            {reportIssues.length > 0 && <button type="button" className="quiet-button" onClick={() => show('risk')}>Se risiko og mangler ↗</button>}
+            {result.status !== 'not-calculated' && <button type="button" className="quiet-button" onClick={() => onOpen('result')}>{result.status === 'historical' ? 'Se tidligere kontrollert vurdering' : `Kontrollert vurdering: ${result.snapshot.assessment.recommendation}`} ↗</button>}
+            <button type="button" className="quiet-button" onClick={openBasis}>Kontroller grunnlaget for screening ↗</button>
+          </div>
+        </div>
+      </section>}
       <section className="hero" aria-labelledby="investment-title"><div className="hero-copy"><p className="eyebrow">EIENDOM / INVESTERING</p><h1 id="investment-title" className="hero-title" tabIndex={-1}>{rent.result?.property.address?.value ?? property.title}</h1>
         <p className="hero-intro">{property.outcome ? property.outcome.documentName : 'Fra salgsoppgave til et tydelig investeringsgrunnlag.'}</p>
         <div className="property-facts"><span>{property.ownership}</span><span>{rent.result?.property.area ? `${rent.result.property.area.value} m² ${rent.result.property.area.basis}` : 'Areal ikke oppgitt'}</span><span>{rentalTypeLabel(rent.result?.property.propertyType ?? null)}</span><span>{rent.result?.property.rooms ? `${rent.result.property.rooms.value} rom` : 'Romantall ukjent'}</span></div>
@@ -123,23 +161,13 @@ export function InvestmentOverview({ rent, session, dispatch, importClient, onOp
           {property.outcome && <a href="#document-economy-title" onClick={() => document.getElementById('document-economy-title')?.closest('details')?.setAttribute('open', '')}>Se dokumentets økonomifelt og kilder ↓</a>}
           {busy && <button className="quiet-button" type="button" onClick={() => { importClient.abort(); dispatch({ type: 'import-abandon' }) }}>Avbryt dokumentimport</button>}
         </div></div><div className="hero-visual"><PropertyImage selected={property.selected} onOpen={page => showOriginal(page)} /></div></section>
-      <section className="assessment-strip" aria-labelledby="assessment-heading">
-        <div className="assessment-copy">
-          <span className="eyebrow">FØRSTEVURDERING</span>
-          <h2 id="assessment-heading">{result.status === 'current' ? result.snapshot.assessment.recommendation : result.status === 'historical' ? 'Vurderingen må oppdateres' : reportMissing?.recommendation ?? 'Screening ikke beregnet'}</h2>
-          <p>{result.status === 'current' ? result.snapshot.assessment.nextAction : result.status === 'historical' ? 'Grunnlaget er endret. Bekreft de nye opplysningene og beregn på nytt.' : reportMissing ? 'Foreløpig vurdering. Avklar rapportmanglene før du kan få en fullstendig screening.' : 'Kontroller tall og rapportfunn for å få en regelbasert anbefaling.'}</p>
-        </div>
-        <div className="risk-summary">
-          <span>{reportStatus}</span>
-          <span>{extraction && (reportComplete || tg3 + tg2 + uncertain > 0) ? `${tg3} TG3 · ${tg2} TG2${uncertain ? ` · ${uncertain} usikre kandidater` : ''} i gjeldende detaljuttrekk` : 'TG-status ikke avklart'}</span>
-          {visualDetails.length > 0 && <span>{visualTg3} TG3 · {visualTg2} TG2 fra lokal bildeanalyse · brukerkontroll gjenstår</span>}
-          {summaries.length > 0 && <span>{summaryTg3} TG3 · {summaryTg2} TG2 fra sammendrag · detaljkontroll gjenstår</span>}
-          {reportMissing && <button type="button" className="quiet-button" onClick={() => show('risk')}>Se risiko og mangler ↗</button>}
-          {result.status !== 'not-calculated' && <button type="button" className="quiet-button" onClick={() => onOpen('result')}>Se kontrollert vurdering ↗</button>}
-          {property.outcome && result.status !== 'current' && <button type="button" className="primary-action" onClick={() => onOpen('basis')}>Kontroller grunnlaget for screening ↗</button>}
-        </div>
-      </section>
       <section id="investment" aria-labelledby="investment-heading"><div className="investment-section-heading"><div><p className="eyebrow">ØKONOMI</p><h2 id="investment-heading">Inntekt, kostnader og avkastning.</h2></div><p>Scenario · {basis.year ?? 'år ukjent'} · før skatt<br /><button type="button" className="quiet-button" onClick={() => show('assumptions')}>Juster leie og drift ↗</button></p></div>
+        {(basis.provenance.L.startsWith('Fiktiv') || basis.provenance.D.startsWith('Fiktiv')) && <p className="demo-scenario-note">
+          Eksempeldata for denne PDF-en: {[
+            basis.provenance.L.startsWith('Fiktiv') ? '21 000 kr/mnd i leie' : null,
+            basis.provenance.D.startsWith('Fiktiv') ? '4 000 kr/mnd i drift' : null,
+          ].filter(Boolean).join(' og ')}. Du kan endre beløpene nedenfor.
+        </p>}
         <div className="purchase-basis" aria-label="Kjøpsgrunnlag">
           <div><span>Totalt kapitalbehov</span><strong data-testid="scenario-capital">{number(scenario.capitalRequired)}{scenario.capitalRequired !== null && ' kr'}</strong><small>Pris, omkostninger og eventuell fellesgjeld</small></div>
           <div><span>Pris inkl. fellesgjeld</span><strong>{number(basis.P)}{basis.P !== null && ' kr'}</strong><small>Yieldgrunnlag · uten kjøpsomkostninger</small></div>
@@ -181,7 +209,7 @@ export function InvestmentOverview({ rent, session, dispatch, importClient, onOp
       <section className="investment-details" aria-label="Fordypning"><button type="button" className="detail-link" onClick={() => show('risk')}><span className="eyebrow">01 / EIENDOMMEN</span><strong>Forhold å ta stilling til ↗</strong><span>Juridiske forhold, teknisk tilstand og mangler</span></button><button type="button" className="detail-link" data-testid="open-financial-basis" onClick={() => onOpen('basis')}><span className="eyebrow">02 / ØKONOMIEN</span><strong>Bak tallene ↗</strong><span>Leie, drift og egne forutsetninger</span></button><button type="button" className="detail-link" onClick={() => show('sources')}><span className="eyebrow">03 / DOKUMENTASJON</span><strong>Etterprøv grunnlaget ↗</strong><span>Originalkilder og kontrollstatus</span></button></section>
     </main><footer className="investment-footer"><span>Property Acquisition Agent</span><span>Lokal økt · dokumenterte kilder og egne forutsetninger</span></footer>
     <dialog ref={dialog} className="investment-dialog" aria-labelledby="detail-title" onClose={() => setDetail(null)}><div className="dialog-heading"><h2 id="detail-title">{detail === 'risk' ? 'Et nærmere blikk.' : detail === 'assumptions' ? 'Dine økonomiske forutsetninger.' : 'Kildene bak eiendommen.'}</h2><button type="button" className="quiet-button" aria-label="Lukk fordypning" onClick={() => setDetail(null)}>Lukk ×</button></div>
-      {detail === 'assumptions' ? <AssumptionsForm key={session.prospectus.prospectus.selected?.hash ?? session.listing.url} session={session} dispatch={dispatch} onDone={() => setDetail(null)} /> : detail === 'risk' ? <><RiskDetails risks={risks} onSource={showRiskSource} /><button type="button" className="primary-action" onClick={() => { setDetail(null); onOpen('report') }}>{isFinancialConfirmed(session) ? 'Åpne rapportkontroll' : 'Kontroller økonomigrunnlag først'}</button></> : <><p>Fra dokumentet, dokumentets estimater og egne forutsetninger har forskjellig opphav. Brukerens kontrollstatus vises separat.</p>{property.outcome ? <><p>{property.outcome.documentName} · {property.outcome.pageCount} fysiske sider</p>{property.outcome.propertyIdentity.filter(item => item.kind === 'address').map((item, index) => <div className="source-summary" key={index}><strong>{item.value} · Fra dokumentet, ubekreftet</strong><p><q>{item.source.quote}</q> · fysisk PDF-side {item.source.pdfPage}</p><button type="button" className="quiet-button" onClick={() => showOriginal(item.source.pdfPage)}>Åpne originalside</button></div>)}<button type="button" className="quiet-button" onClick={() => showOriginal(1)}>Åpne salgsoppgavens første side ↗</button></> : <p>Ingen gjeldende importert salgsoppgave.</p>}<button type="button" className="primary-action" onClick={() => { setDetail(null); onOpen('basis') }}>Åpne full dokument- og økonomikontroll</button>
+      {detail === 'assumptions' ? <AssumptionsForm key={session.prospectus.prospectus.selected?.hash ?? session.listing.url} session={session} dispatch={dispatch} onDone={() => setDetail(null)} /> : detail === 'risk' ? <><RiskDetails risks={risks} onSource={showRiskSource} /><button type="button" className="primary-action" onClick={() => { setDetail(null); onOpen('report') }}>{isFinancialConfirmed(session) ? 'Åpne rapportkontroll' : 'Kontroller økonomigrunnlag først'}</button></> : <><p>Fra dokumentet, dokumentets estimater og egne forutsetninger har forskjellig opphav. Brukerens kontrollstatus vises separat.</p>{property.outcome ? <><p>{property.outcome.documentName} · {property.outcome.pageCount} fysiske sider</p>{property.outcome.propertyIdentity.filter(item => item.kind === 'address').map((item, index) => <div className="source-summary" key={index}><strong>{item.value} · Fra dokumentet, ubekreftet</strong><p><q>{item.source.quote}</q> · fysisk PDF-side {item.source.pdfPage}</p><button type="button" className="quiet-button" onClick={() => showOriginal(item.source.pdfPage)}>Åpne originalside</button></div>)}<button type="button" className="quiet-button" onClick={() => showOriginal(1)}>Åpne salgsoppgavens første side ↗</button></> : <p>Ingen gjeldende importert salgsoppgave.</p>}<button type="button" className="primary-action" onClick={() => { setDetail(null); openBasis() }}>Åpne full dokument- og økonomikontroll</button>
         {sourceIssue && <p className="field-issue" role="status">{sourceIssue}</p>}{(sourcePage !== null || sourceIssue !== null) && original && <PdfViewer selected={original} highlight={sourceRegion?.pdfPage === sourcePage ? sourceRegion?.region : null} pageNumber={sourcePage} sourceIssue={sourceIssue} zoom={zoom} onPage={setSourcePage} onZoom={setZoom} />}</>}
     </dialog>
   </>

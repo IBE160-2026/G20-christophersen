@@ -37,13 +37,23 @@ describe('Scenarioadapter fra faktisk aktivt grunnlag', () => {
     state.financial.D.period = 'unknown'
     expect(selectScenarioBasis(state)).toMatchObject({ P: '16000000', L: null, D: null })
   })
-  it('importkandidat gir kontantbehov, men driftssubtotal er ikke full drift', () => {
+  it('demoen har eksplisitte scenarioverdier uten å bekrefte tallgrunnlaget', () => {
     const state = createInitialSession()
     state.prospectus.prospectus = { ...state.prospectus.prospectus, status: 'imported', selected: fixture.selected, outcome: fixture.outcome }
     const basis = selectScenarioBasis(state)
+    expect(basis).toMatchObject({ L: '252000', D: '48000', year: '2026', sharedAnnualPayment: '12000' })
+    expect(basis.provenance.L).toContain('Fiktiv')
+    expect(state.financial.L.rawValue).toBe('')
+    expect(state.financial.L.confirmed).toBe(false)
+  })
+  it('importkandidat gir kontantbehov, men driftssubtotal er ikke full drift', async () => {
+    const state = createInitialSession()
+    const other = await importFixture('missing-report-6.pdf')
+    state.prospectus.prospectus = { ...state.prospectus.prospectus, status: 'imported', selected: other.selected, outcome: other.outcome }
+    const basis = selectScenarioBasis(state)
     expect(basis).toMatchObject({ P: '3200000', L: null, D: null, cashRequired: '3075000', sharedDebt: '200000', purchaseCosts: '75000' })
-    expect(basis.provenance.P).toContain('mixed-12.pdf')
-    expect(basis.provenance.sharedDebt).toContain('mixed-12.pdf')
+    expect(basis.provenance.P).toContain('missing-report-6.pdf')
+    expect(basis.provenance.sharedDebt).toContain('missing-report-6.pdf')
     expect(Object.values(state.financial).every(field => !field.confirmed)).toBe(true)
   })
   it('avvikende manuell pris får ikke dokumentets kontantbehov eller tilbakefylt importpris', () => {

@@ -35,8 +35,7 @@ export function evaluateNetYieldThreshold(input: FinancialBasis): NetYieldThresh
   // 3.1 garanterer positiv P og eksakt NOI/P for tilgjengelig nettoyield.
   if (metric.value.kind !== 'ratio') throw new Error('Nettoyield må ha eksakt teller og nevner.')
   return {
-    decision: compare(new Decimal(metric.value.numerator).times('100').toFixed(),
-      new Decimal(metric.value.denominator).times(minimumYield.decimal!).toFixed()),
+    decision: compareScenarioYield(metric.value.numerator, metric.value.denominator, minimumYield.decimal!),
     basis,
   }
 }
@@ -49,5 +48,14 @@ export function evaluateCashFlowThreshold(input: FinancialBasis): CashFlowThresh
     return { decision: { status: 'unavailable', comparison: null, issues: metric.issues }, basis }
   }
   if (metric.value.kind !== 'amount') throw new Error('Kontantstrøm må ha et eksakt årsbeløp.')
-  return { decision: compare(metric.value.amount, '0'), basis }
+  return { decision: compareScenarioCashFlow(metric.value.amount), basis }
+}
+
+/** The unaudited scenario uses the same exact thresholds as controlled screening. */
+export function compareScenarioYield(noi: string, price: string, minimumYield: string): FinancialThresholdDecision {
+  return compare(new Decimal(noi).times('100').toFixed(), new Decimal(price).times(minimumYield).toFixed())
+}
+
+export function compareScenarioCashFlow(cashFlow: string): FinancialThresholdDecision {
+  return compare(cashFlow, '0')
 }

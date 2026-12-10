@@ -647,3 +647,20 @@
   .investment-shell .assessment-copy, .investment-shell .risk-summary { max-width: none; }
 }
 .investment-shell .chart-unavailable { min-height: 100px; padding: 22px; font: 400 15px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+
+.investment-shell .assessment-reasons { padding-inline-start: 1.2em; margin-block: 8px; }
+.investment-shell .assessment-minimum { display: grid; gap: 6px; font-weight: 600; }
+.investment-shell .assessment-minimum input { width: 5em; padding: 6px 9px; border: 1px solid var(--investment-line); border-radius: 6px; }
+.investment-shell .demo-scenario-note { padding: 10px 14px; border-left: 3px solid var(--accent-primary); background: var(--surface-subtle); }
+.investment-shell .assessment-strip {
+  background: var(--surface-subtle);
+  padding: 16px 20px;
+  margin-top: 16px;
+  border: 1px solid var(--investment-line);
+  border-radius: 8px;
+}
+.investment-shell .assessment-copy h2 { font-size: clamp(19px, 2vw, 25px); }
+.investment-shell .assessment-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 16px; }
+@media (max-width: 760px) {
+  .investment-shell .assessment-links { justify-content: flex-start; }
+}

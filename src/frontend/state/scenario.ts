@@ -11,6 +11,8 @@ import type { SessionState } from './session.ts'
 
 const Decimal = Big()
 Decimal.strict = true
+// Only the versioned fictional mixed-12.pdf receives these demo assumptions.
+const publicDemoHash = 'c6869c2bb7964b09f843829a98e322bcc40e4837b64aec8fae7cc3a3fc04b83d'
 const onlyControlPending = (issue: FinancialIssue) => issue.code === 'unconfirmed-value' || issue.code === 'unconfirmed-zero'
 
 /** Read-only adapter. Unconfirmed candidates stay unconfirmed; conflicts never become assumptions. */
@@ -41,11 +43,17 @@ export function selectScenarioBasis(session: SessionState, rent: RentEstimate | 
   let P = value('P'), D = value('D')
   let L = value('L')
   const currentOutcome = slot.status === 'imported' && slot.selected?.hash === slot.outcome?.reportHash ? slot.outcome : null
-  const automaticRent = rent?.status === 'estimated' && rent.annual !== null && currentOutcome?.reportHash === rent.documentHash
-    && rent.property.documentHash === currentOutcome.reportHash && rent.property.documentName === currentOutcome.documentName
-    && !session.rentManuallyEdited && session.financial.L.rawValue.trim() === '' && session.financial.L.period === '' && session.financial.L.year === ''
+  const vacantRent = !session.rentManuallyEdited && session.financial.L.rawValue.trim() === '' && session.financial.L.period === '' && session.financial.L.year === ''
     && session.sources.L.kind === '' && session.sources.L.description.trim() === '' && !session.sources.L.conflict && session.sources.L.rentNature === ''
-  const rentYear = automaticRent ? rent.statisticsYear : null
+  const demo = currentOutcome?.reportHash === publicDemoHash
+  const demoRent = demo && vacantRent
+  const automaticRent = !demoRent && vacantRent && rent?.status === 'estimated' && rent.annual !== null && currentOutcome?.reportHash === rent.documentHash
+    && rent.property.documentHash === currentOutcome.reportHash && rent.property.documentName === currentOutcome.documentName
+  if (demoRent) {
+    L = '252000'
+    provenance.L = 'Fiktiv leieforutsetning for demoen · 2026'
+  }
+  const rentYear = demoRent ? '2026' : automaticRent ? rent.statisticsYear : null
   if (automaticRent) {
     L = rent.annual
     provenance.L = `SSB-referanse · tabell 09897 · ${rent.statisticsYear}-nivå · ubekreftet`
@@ -75,7 +83,12 @@ export function selectScenarioBasis(session: SessionState, rent: RentEstimate | 
     const untouchedDrift = session.financial.D.rawValue.trim() === '' && session.financial.D.period === '' && session.financial.D.year === ''
       && session.sources.D.kind === '' && session.sources.D.description.trim() === '' && !session.sources.D.conflict
       && !session.listing.manualFields.includes('D') && session.costItems.length === 0
-    if (untouchedDrift && (suggested.preliminaryOperatingSubtotal !== null || suggested.preliminaryCostScenario !== null)) {
+    if (demo && untouchedDrift && (effectiveRentYear === null || effectiveRentYear === '2026')) {
+      D = '48000'
+      year ??= '2026'
+      provenance.D = 'Fiktiv samlet drift for demoen · 2026'
+    }
+    if (D === null && untouchedDrift && (suggested.preliminaryOperatingSubtotal !== null || suggested.preliminaryCostScenario !== null)) {
       preliminaryOperatingSubtotal = suggested.preliminaryOperatingSubtotal ?? suggested.preliminaryCostScenario!.annualCosts
       preliminaryCostAssumption = suggested.preliminaryOperatingSubtotal === null ? suggested.preliminaryCostScenario!.assumption : null
       if (preliminaryCostAssumption) issues.push(preliminaryCostAssumption)

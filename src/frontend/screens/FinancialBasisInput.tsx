@@ -47,7 +47,7 @@ export function SourceNote({ field, value, sources, issues, errorDescription, di
       </div>
       <p className="meta source-summary" id={`source-summary-${field}`}>
         {source.kind === 'source' ? 'Oppgitt kilde' : source.kind === 'assumption' ? 'Egen forutsetning' : 'Opphav ikke oppgitt'}
-        {source.description.trim() !== '' && `: ${source.description}`}
+        {source.description.trim() !== '' && `: ${source.description.replace(/, SHA-256 [a-f0-9]{64}(?=\.)/i, '')}`}
         {field === 'L' && (sources.L.rentNature === 'expected' ? ' · Forventet leie, ikke dokumentert faktisk leie.'
           : sources.L.rentNature === 'actual' ? ' · Faktisk leie er brukeroppgitt; kildegrunnlaget må kontrolleres.' : ' · Leiegrunnlag ikke oppgitt.')}
       </p>

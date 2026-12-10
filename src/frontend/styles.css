@@ -460,3 +460,35 @@ h1 {
 @media (max-height: 200px) {
   .listing-import input, .listing-import select { scroll-margin-block: var(--space-2); }
 }
+
+.control-workspace .stepper, .control-workspace .workspace > * {
+  max-width: 1080px;
+  margin-inline: auto;
+}
+.control-workspace .workspace { padding-top: var(--space-5); }
+.control-workspace .screen-heading { margin-bottom: var(--space-4); }
+.control-workspace .registration-intro p { margin-bottom: var(--space-3); }
+.control-workspace .financial-row { gap: var(--space-2) var(--space-4); }
+.control-workspace .source-note { padding: var(--space-2) var(--space-3); }
+.control-workspace .field-review { grid-column: 1 / -1; }
+.control-workspace .registration-note button, .control-workspace .report-analysis > button { margin: var(--space-2) var(--space-2) var(--space-2) 0; }
+.control-workspace .control-disclosure { margin-block: var(--space-3); }
+.control-workspace .control-disclosure > summary { min-height: var(--control-height); padding: var(--space-2); font-weight: 600; cursor: pointer; }
+.control-workspace .control-preview {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+.control-workspace .control-preview div { padding: var(--space-3); border: 1px solid var(--border-decorative); border-radius: var(--radius-md); background: var(--surface-subtle); }
+.control-workspace .control-preview dd { margin: 0; font-weight: 600; }
+@media (min-width: 1051px) {
+  .control-workspace .financial-row { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr) minmax(0, 1.5fr); }
+  .control-workspace .registered-value, .control-workspace .period-context, .control-workspace .period-field, .control-workspace .year-field {
+    display: block;
+    grid-row: auto;
+  }
+  .control-workspace .period-context { display: grid; }
+  .control-workspace .source-note { grid-column: auto; }
+  .control-workspace .source-controls { gap: var(--space-2); }
+}

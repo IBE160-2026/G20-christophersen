@@ -67,10 +67,10 @@ export function ScreeningResult({ session, dispatch }: { session: SessionState; 
       <ul>{result.changes.map((change, index) => <li key={index}>{change.message} {change.nextAction}</li>)}</ul>
     </section>}
     <section className={`recommendation recommendation-${historical ? 'historical' : assessment.status}`} aria-labelledby="recommendation-title">
-      <p className="meta">{historical ? 'Historisk kodebestemt anbefaling' : 'Kodebestemt screeninganbefaling'} · Prioritet {assessment.priority}</p>
+      <p className="meta">{historical ? 'Tidligere kontrollert vurdering' : 'Kontrollert vurdering'}</p>
       <h2 id="recommendation-title">{assessment.recommendation}</h2>
       <p>{assessment.status === 'information-required' ? assessment.explanation.split('. ')[0] + '.' : assessment.explanation}</p>
-      <h3>Avgjørende regler og forhold</h3>
+      <h3>Dette avgjorde vurderingen</h3>
       <ul className="result-triggers">{displayedTriggers.map(({ trigger, text }, index) => <li key={index}>
         <p>{text}</p>
         {trigger.kind === 'economic' && <p>{trigger.target === 'netYield'
@@ -81,6 +81,11 @@ export function ScreeningResult({ session, dispatch }: { session: SessionState; 
       <p>Screeningen gjelder førstevurderingen. Du tar selv investeringsbeslutningen.</p>
       <p className="result-next-action"><strong>Neste handling:</strong> {assessment.nextAction}</p>
     </section>
+    <div className="result-actions">
+      <button className="secondary-action" type="button" onClick={() => back('tallgrunnlag')}>Endre tallgrunnlag</button>
+      <button className="secondary-action" type="button" aria-disabled={!canReturnToFindings} aria-describedby={!canReturnToFindings ? 'result-report-return-reason' : undefined} onClick={() => { if (canReturnToFindings) back('kontroller-funn') }}>Gå tilbake til rapportfunn</button>
+      {!canReturnToFindings && <p id="result-report-return-reason">Kontroller og bekreft gjeldende tallgrunnlag og fullfør rapportanalysen før retur til rapportfunn.</p>}
+    </div>
     {result.unusedDraftFindingIds.length > 0 && <p className="result-draft">Ubrukt korrigeringsutkast for {result.unusedDraftFindingIds.join(', ')} inngår ikke i resultatet. Gjeldende brukt grunnlag er bevart.</p>}
     <FinancialMetrics result={result} showHistorySummary={false} />
     <section className="result-report" aria-labelledby="result-report-title">
@@ -97,7 +102,7 @@ export function ScreeningResult({ session, dispatch }: { session: SessionState; 
         const applicable = validation?.applicable ?? false
         const origin = candidate.original
         const originContent = <div className="result-origin">
-          <h4>Opprinnelig KI-uttrekk</h4>
+          <h4>{basis.documentImport ? 'Opprinnelig lokalt uttrekk' : 'Opprinnelig KI-uttrekk'}</h4>
           <p>{origin.grade ?? 'Ukjent grad'} · {origin.description}</p>
           <p>{origin.source?.documentName ?? 'Dokument ikke oppgitt'} · PDF-side {origin.source?.pdfPage ?? 'ikke oppgitt'}</p>
           <p>Oppgitt rapporthash: {origin.source?.reportHash ?? 'Ikke oppgitt'} · Funn-ID: {origin.findingId}</p>
@@ -118,7 +123,7 @@ export function ScreeningResult({ session, dispatch }: { session: SessionState; 
           </details> : <>
             <h3 className={finding?.grade === 'TG3' ? 'result-severe' : undefined}>{finding ? `${finding.grade} · ${finding.description}` : `Usikkert funn · ${origin.description}`}</h3>
             <p>{finding?.source.documentName ?? origin.source?.documentName ?? 'Ukjent dokument'} · PDF-side {finding?.source.pdfPage ?? origin.source?.pdfPage ?? 'ikke oppgitt'} · {candidate.findingId}</p>
-            <p>{control?.correction ? 'Brukerkorrigert rapportfunn' : 'Opprinnelig KI-uttrekk'} · {control?.confirmedRevision === (control?.revision ?? 0) ? 'Kontrollert og bekreftet' : 'Ikke kontrollert'}</p>
+            <p>{control?.correction ? 'Brukerkorrigert rapportfunn' : basis.documentImport ? 'Lokalt dokumentuttrekk' : 'Opprinnelig KI-uttrekk'} · {control?.confirmedRevision === (control?.revision ?? 0) ? 'Kontrollert og bekreftet' : 'Ikke kontrollert'}</p>
             {finding?.grade === 'TG3' && <p className="result-tg3">Alvorlig TG3 · Separat brukerstatus: {applicable ? 'Avklart for førstevurdering' : 'Uavklart'}</p>}
             <details className="result-detail"><summary>Opphav og kontrolldetaljer — {candidate.findingId}</summary>{originContent}</details>
             {canOpenSource && <button className="secondary-action" type="button" onClick={() => source(candidate.findingId, finding?.source ?? origin.source)}>Se originalside — {candidate.findingId}</button>}
@@ -133,10 +138,6 @@ export function ScreeningResult({ session, dispatch }: { session: SessionState; 
         {extraction && extraction.limitations.length > 0 && <ul>{extraction.limitations.map((_text, index) => <li key={index}><LimitationReviewDetails basis={basis} index={index} /></li>)}</ul>}
       </details>
     </section>
-    <div className="result-actions">
-      <button className="secondary-action" type="button" onClick={() => back('tallgrunnlag')}>Endre tallgrunnlag</button>
-      <button className="secondary-action" type="button" aria-disabled={!canReturnToFindings} aria-describedby={!canReturnToFindings ? 'result-report-return-reason' : undefined} onClick={() => { if (canReturnToFindings) back('kontroller-funn') }}>Gå tilbake til rapportfunn</button>
-      {!canReturnToFindings && <p id="result-report-return-reason">Kontroller og bekreft gjeldende tallgrunnlag og fullfør rapportanalysen før retur til rapportfunn.</p>}
-    </div>
+
   </div>
 }

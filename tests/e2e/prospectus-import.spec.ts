@@ -41,7 +41,7 @@ async function startOverviewScreening(page: Page) {
   await page.locator('#import-file-prospectus').setInputFiles(fixture('mixed-12.pdf'))
   await expect(page.locator('.hero')).toContainText('Dokumentuttrekk klart.')
   const assessment = page.locator('.assessment-strip')
-  await expect(assessment.getByRole('heading')).toHaveText('Screening ikke beregnet')
+  await expect(assessment.getByRole('heading')).toHaveText('Innhent mer informasjon')
   await assessment.getByRole('button', { name: 'Kontroller grunnlaget for screening ↗' }).click()
   await expect(page.locator('#value-P')).toHaveValue('3200000')
 }
@@ -63,7 +63,15 @@ for (const key of ['go', 'reject', 'missing'] as const) test(`SO-AC1/11/14/15: f
   expect(calls.filter(path => path !== '/api/rent-estimate')).toEqual(['/api/document-import'])
   await info.attach(`salgsoppgave-${key}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
   await backToOverview(page)
-  await expect(page.locator('.assessment-strip').getByRole('heading')).toHaveText(oracle.screening[key].recommendation)
+  await expect(page.locator('.assessment-strip').getByRole('button', { name: /Kontrollert vurdering:/ })).toContainText(oracle.screening[key].recommendation)
+  if (key === 'go') {
+    await expect(page.locator('.assessment-strip').getByRole('heading')).toHaveText('Gå videre')
+    await page.locator('#scenario-rate').fill('20')
+    await expect(page.locator('.assessment-strip').getByRole('heading')).toHaveText('Forkast')
+    await expect(page.getByTestId('scenario-screening-finance')).toContainText('Kontantstrømmen er negativ')
+    await page.locator('#scenario-rate').fill('6')
+    await expect(page.locator('.assessment-strip').getByRole('heading')).toHaveText('Gå videre')
+  }
 })
 
 test('ukjent leie stopper kontrollert screening etter faktisk salgsoppgaveimport', async ({ page }) => {
@@ -74,7 +82,7 @@ test('ukjent leie stopper kontrollert screening etter faktisk salgsoppgaveimport
   await expect(page.locator('.local-deficiencies')).toContainText(/leie/i)
   await expect(page.locator('#next-step')).toHaveCount(0)
   await backToOverview(page)
-  await expect(page.locator('.assessment-strip').getByRole('heading')).toHaveText('Screening ikke beregnet')
+  await expect(page.locator('.assessment-strip').getByRole('heading')).toHaveText('Innhent mer informasjon')
 })
 
 test('likhet med tersklene består; ny bekreftet leie eller gjeldsbetaling gir økonomisk avslag', async ({ page }) => {
@@ -90,7 +98,7 @@ test('likhet med tersklene består; ny bekreftet leie eller gjeldsbetaling gir �
     await page.locator('#value-L').fill(change.L)
     await page.locator('#value-J').fill(change.J)
     await backToOverview(page)
-    await expect(page.locator('.assessment-strip').getByRole('heading')).toHaveText('Vurderingen må oppdateres')
+    await expect(page.getByRole('button', { name: 'Se tidligere kontrollert vurdering ↗' })).toBeVisible()
     await page.getByRole('button', { name: 'Kontroller grunnlaget for screening ↗' }).click()
     await page.locator('#confirm-financial').click()
     await page.getByRole('navigation').getByRole('button', { name: /Resultat/ }).click()

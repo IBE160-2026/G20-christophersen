@@ -10,6 +10,8 @@ Start med [leveranserapport og vurderingsgrunnlag](.docs/process/leveranse-2026-
 
 [PRD-oppfølging 19. november](.docs/planning-artifacts/prds/prd-IBE160-2026-10-10/oppfolging-prd-2026-11-19.md) avstemmer faglærerens kommentarer mot krav og kode. I [brukertesten 8. desember](.docs/process/evaluering/brukertest-2026-12-08/rapport.md) bestod én ekstern deltaker **5 av 5 oppgaver uten hjelp på 11 minutter**, inklusive filsøk. [Testprotokollen](.docs/process/evaluering/testprotokoll-del1-2026-11-19.md) beskriver også den separate README-prøven og tidsstudien.
 
+[Sluttkontrollen 10. desember](.docs/process/arbeidsokter/2026-12-10-endelig-leveransekontroll.md) viser alle tre screeningutfall med den fiktive salgsoppgaven, ren oppstart og kravstatus. Fem ekte meglerdokumenter ga kildebelagte deluttrekk og ufullstendig teknisk dekning.
+
 ## Installer og start
 
 Forutsetninger: **Node.js 24.21.0 og npm 11.19.0**, låst i `.nvmrc`, `package.json` og `package-lock.json`. Bruk eksempelvis `nvm install` og `nvm use` hvis nvm allerede er installert. nvm er valgfritt. Python, database, Docker og global Vite trengs ikke.

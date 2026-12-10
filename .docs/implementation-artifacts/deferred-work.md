@@ -7,6 +7,10 @@ eksplisitt lukking regnes som åpne. Lukking krever dato, relevant commit og
 dokumentert løsning med godkjent relevant test/review; story-status alene
 er ikke lukkebevis. Historikk og lukkede punkter skal ikke slettes.
 
+## Sluttkontroll 2026-12-10
+
+[Sluttkontrollen 10. desember](../process/arbeidsokter/2026-12-10-endelig-leveransekontroll.md#fem-nye-meglerdokumenter) gir nytt bevis for PAA-SO2. Fem ekte salgsoppgaver ga deluttrekk og ufullstendig teknisk dekning. Ingen kjent TG2/TG3 ble gjengitt med grad i grunnprofilen. PAA-SO2 og R4-S6 står åpne.
+
 ## Brukertest 2026-12-08
 
 **R4-S6 / Story 5.4: Åpen.** [Selvstendig brukertest 8. desember](../process/evaluering/brukertest-2026-12-08/rapport.md#kjørbarhet-og-tid)

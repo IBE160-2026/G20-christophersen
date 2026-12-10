@@ -17,7 +17,7 @@ Dette er en repeterbar oppskrift med forhåndsdefinerte forventninger. Fersk AI-
 
 ## Alle tre anbefalingene med salgsoppgaven
 
-Start et nytt, uavhengig case med sideoppdatering mellom variantene, og last opp `mixed-12.pdf` igjen. Fra dagens oversikt åpner **Bak tallene** den separate flaten **Tallgrunnlag**. Denne navigasjonen er nødvendig før den historiske kontrollreisen.
+Start et nytt, uavhengig case med sideoppdatering mellom variantene, og last opp `mixed-12.pdf` igjen. Fra dagens oversikt åpner **Kontroller grunnlaget for screening** den separate flaten **Tallgrunnlag**. Etter beregning viser **Førstevurdering** utfallet på oversikten.
 
 | Variant | P | L kr/år | D kr/år | J kr/år | Ymin | TG3 etter kontroll | Fasit |
 | --- | ---: | ---: | ---: | ---: | ---: | --- | --- |

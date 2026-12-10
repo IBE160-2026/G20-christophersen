@@ -78,6 +78,7 @@ export function ScreeningResult({ session, dispatch }: { session: SessionState; 
           : `Kontantstrøm før skatt: ${metrics.cashFlowBeforeTax.displayValue} kr/år · Nullgrense: 0 kr/år. Regelen bruker uavrundet grunnlag.`}</p>}
         {'action' in trigger && <p>{trigger.action}</p>}
       </li>)}</ul>
+      <p>Screeningen gjelder førstevurderingen. Du tar selv investeringsbeslutningen.</p>
       <p className="result-next-action"><strong>Neste handling:</strong> {assessment.nextAction}</p>
     </section>
     {result.unusedDraftFindingIds.length > 0 && <p className="result-draft">Ubrukt korrigeringsutkast for {result.unusedDraftFindingIds.join(', ')} inngår ikke i resultatet. Gjeldende brukt grunnlag er bevart.</p>}

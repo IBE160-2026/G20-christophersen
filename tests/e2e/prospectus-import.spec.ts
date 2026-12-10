@@ -10,8 +10,8 @@ async function importProspectus(page:Page,name='mixed-12.pdf'){
   await expect(page.locator('#value-P')).toHaveValue('3200000')
   await expect(page.locator('#status-P')).toContainText('Ubekreftet')
 }
-async function values(page:Page,key:'go'|'reject'|'missing'){
-  const data=oracle.screening[key]
+async function values(page:Page,key:'go'|'reject'|'missing',overrides:Partial<Record<'L'|'D'|'J'|'Ymin',string>>={}){
+  const data={...oracle.screening[key],...overrides}
   for(const field of ['P','L','D','J','Ymin'] as const){
     if(field!=='P')await page.locator(`#value-${field}`).fill(data[field as 'L'|'D'|'J'|'Ymin'])
     await page.locator(`#source-kind-${field}`).selectOption('assumption');await page.locator(`#source-${field}`).fill(`Kontrollert syntetisk ${field}`)
@@ -36,15 +36,69 @@ async function control(page:Page,key:'go'|'reject'|'missing'){
   await page.getByRole('button',{name:'Bekreft gjeldende liste',exact:true}).click()
   await page.getByRole('button',{name:'Beregn og vis resultat',exact:true}).click()
 }
-for(const key of ['go','reject','missing'] as const)test(`SO-AC1/11/14/15: faktisk offline import og kontroll til ${oracle.screening[key].recommendation}`,async({page},info)=>{
-  const calls:string[]=[]
-  page.on('request',request=>{if(request.url().includes('/api/document-import')&&!request.url().includes('config'))calls.push(request.url())})
-  await page.route('https://**',route=>route.abort())
-  await importProspectus(page);await values(page,key);await control(page,key)
+async function startOverviewScreening(page: Page) {
+  await page.goto('/')
+  await page.locator('#import-file-prospectus').setInputFiles(fixture('mixed-12.pdf'))
+  await expect(page.locator('.hero')).toContainText('Dokumentuttrekk klart.')
+  const assessment = page.locator('.assessment-strip')
+  await expect(assessment.getByRole('heading')).toHaveText('Screening ikke beregnet')
+  await assessment.getByRole('button', { name: 'Kontroller grunnlaget for screening ↗' }).click()
+  await expect(page.locator('#value-P')).toHaveValue('3200000')
+}
+
+const backToOverview = (page: Page) => page.getByRole('button', { name: '← Tilbake til investeringsoversikten' }).click()
+for (const key of ['go', 'reject', 'missing'] as const) test(`SO-AC1/11/14/15: faktisk offline import og kontroll til ${oracle.screening[key].recommendation}`, async ({ page }, info) => {
+  const calls: string[] = []
+  page.on('request', request => {
+    if (request.method() === 'POST' && request.url().includes('/api/')) calls.push(new URL(request.url()).pathname)
+  })
+  await page.route('https://**', route => route.abort())
+  await startOverviewScreening(page)
+  await values(page, key)
+  await control(page, key)
   await expect(page.locator('#recommendation-title')).toHaveText(oracle.screening[key].recommendation)
-  expect(calls).toHaveLength(1)
-  await info.attach(`salgsoppgave-${key}`,{body:await page.screenshot({fullPage:true}),contentType:'image/png'})
+  await expect(page.locator('.control-heading')).toContainText('Offline · lokalt dokumentuttrekk')
+  await expect(page.locator('.recommendation')).toContainText('Du tar selv investeringsbeslutningen.')
+  await expect(page.locator('.result-triggers')).toContainText(key === 'missing' ? 'TG3' : /nettoyield/i)
+  expect(calls.filter(path => path !== '/api/rent-estimate')).toEqual(['/api/document-import'])
+  await info.attach(`salgsoppgave-${key}`, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
+  await backToOverview(page)
+  await expect(page.locator('.assessment-strip').getByRole('heading')).toHaveText(oracle.screening[key].recommendation)
 })
+
+test('ukjent leie stopper kontrollert screening etter faktisk salgsoppgaveimport', async ({ page }) => {
+  await startOverviewScreening(page)
+  await expect(page.locator('#value-L')).toHaveValue('')
+  await page.locator('#confirm-financial').click()
+  await expect(page.locator('.local-deficiencies').getByRole('heading')).toHaveText('Innhent mer informasjon')
+  await expect(page.locator('.local-deficiencies')).toContainText(/leie/i)
+  await expect(page.locator('#next-step')).toHaveCount(0)
+  await backToOverview(page)
+  await expect(page.locator('.assessment-strip').getByRole('heading')).toHaveText('Screening ikke beregnet')
+})
+
+test('likhet med tersklene består; ny bekreftet leie eller gjeldsbetaling gir økonomisk avslag', async ({ page }) => {
+  await startOverviewScreening(page)
+  await values(page, 'go', { L: '284000', J: '224000' })
+  await control(page, 'go')
+  await expect(page.locator('#recommendation-title')).toHaveText('Gå videre')
+  await expect(page.locator('.financial-metric').nth(2)).toContainText('7,000 %')
+  await expect(page.locator('.financial-metric').nth(3)).toContainText('0 kr/år')
+  for (const change of [{ L: '283999', J: '224000' }, { L: '284000', J: '224001' }]) {
+    await backToOverview(page)
+    await page.getByTestId('open-financial-basis').click()
+    await page.locator('#value-L').fill(change.L)
+    await page.locator('#value-J').fill(change.J)
+    await backToOverview(page)
+    await expect(page.locator('.assessment-strip').getByRole('heading')).toHaveText('Vurderingen må oppdateres')
+    await page.getByRole('button', { name: 'Kontroller grunnlaget for screening ↗' }).click()
+    await page.locator('#confirm-financial').click()
+    await page.getByRole('navigation').getByRole('button', { name: /Resultat/ }).click()
+    await expect(page.locator('#recommendation-title')).toHaveText('Forkast')
+    await expect(page.locator('.result-triggers')).toContainText(change.L === '283999' ? 'uavrundet grunnlag' : 'Nullgrense: 0 kr/år')
+  }
+})
+
 test('SO-AC5/6: økonomikilde og fysisk10/trykt6 åpnes i riktig original; to bad og ett tak består',async({page})=>{
   await importProspectus(page)
   const first=page.locator('details.listing-field').first();await first.locator('summary').click()

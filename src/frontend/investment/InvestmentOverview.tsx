@@ -14,7 +14,7 @@ import { useFinancialScenario } from './useFinancialScenario.ts'
 import { selectScenarioBasis } from '../state/scenario.ts'
 import { selectResult } from '../state/result.ts'
 import { sourceTarget } from '../pdf/source-page.ts'
-import { currentFinding } from '../state/report.ts'
+import { currentFinding, reportDeficiencies } from '../state/report.ts'
 import { isFinancialConfirmed } from '../state/session.ts'
 import { AssumptionsForm } from './AssumptionsForm.tsx'
 import { selectProperty } from './property.ts'
@@ -69,8 +69,17 @@ export function InvestmentOverview({ rent, session, dispatch, importClient, onOp
   const summaryTg3 = summaries.filter(item => item.grade === 'TG3').length, summaryTg2 = summaries.filter(item => item.grade === 'TG2').length
   const visualDetails = [...risks.documented, ...risks.possible].filter(item => item.domain === 'technical' && item.evidenceKind === 'detail' && item.sourceQuality === 'local-visual')
   const visualTg3 = visualDetails.filter(item => item.grade === 'TG3').length, visualTg2 = visualDetails.filter(item => item.grade === 'TG2').length
-  const coverage = session.report.documentImport?.coverage.technical.status
+  const activeImport = session.prospectus.report.outcome ?? property.outcome
+  const coverage = activeImport?.coverage.technical.status
+  const incompleteReport = result.status === 'not-calculated' && !pendingReport && property.outcome
+    && coverage && coverage !== 'complete' ? reportDeficiencies(session.report) : null
+  const reportMissing = incompleteReport?.status === 'information-required' ? incompleteReport : null
   const reportComplete = !staleProperty && !pendingReport && session.report.status === 'completed' && (!coverage || coverage === 'complete')
+  const reportStatus = staleProperty ? 'Gjeldende dokumentgrunnlag mangler'
+    : pendingReport ? 'Ny rapport er ikke ferdig importert'
+      : coverage === 'missing' || session.report.status === 'missing' ? 'Rapport mangler'
+        : coverage === 'unreadable' ? 'Rapporten har uleste sider'
+          : reportComplete ? 'Rapportuttrekk fullført' : 'Rapportgrunnlag ufullstendig'
   const fileInput = useRef<HTMLInputElement>(null), dialog = useRef<HTMLDialogElement>(null)
   const [detail, setDetail] = useState<'risk' | 'sources' | 'assumptions' | null>(null)
   const [sourceIssue, setSourceIssue] = useState<string | null>(null)
@@ -114,6 +123,22 @@ export function InvestmentOverview({ rent, session, dispatch, importClient, onOp
           {property.outcome && <a href="#document-economy-title" onClick={() => document.getElementById('document-economy-title')?.closest('details')?.setAttribute('open', '')}>Se dokumentets økonomifelt og kilder ↓</a>}
           {busy && <button className="quiet-button" type="button" onClick={() => { importClient.abort(); dispatch({ type: 'import-abandon' }) }}>Avbryt dokumentimport</button>}
         </div></div><div className="hero-visual"><PropertyImage selected={property.selected} onOpen={page => showOriginal(page)} /></div></section>
+      <section className="assessment-strip" aria-labelledby="assessment-heading">
+        <div className="assessment-copy">
+          <span className="eyebrow">FØRSTEVURDERING</span>
+          <h2 id="assessment-heading">{result.status === 'current' ? result.snapshot.assessment.recommendation : result.status === 'historical' ? 'Vurderingen må oppdateres' : reportMissing?.recommendation ?? 'Screening ikke beregnet'}</h2>
+          <p>{result.status === 'current' ? result.snapshot.assessment.nextAction : result.status === 'historical' ? 'Grunnlaget er endret. Bekreft de nye opplysningene og beregn på nytt.' : reportMissing ? 'Foreløpig vurdering. Avklar rapportmanglene før du kan få en fullstendig screening.' : 'Kontroller tall og rapportfunn for å få en regelbasert anbefaling.'}</p>
+        </div>
+        <div className="risk-summary">
+          <span>{reportStatus}</span>
+          <span>{extraction && (reportComplete || tg3 + tg2 + uncertain > 0) ? `${tg3} TG3 · ${tg2} TG2${uncertain ? ` · ${uncertain} usikre kandidater` : ''} i gjeldende detaljuttrekk` : 'TG-status ikke avklart'}</span>
+          {visualDetails.length > 0 && <span>{visualTg3} TG3 · {visualTg2} TG2 fra lokal bildeanalyse · brukerkontroll gjenstår</span>}
+          {summaries.length > 0 && <span>{summaryTg3} TG3 · {summaryTg2} TG2 fra sammendrag · detaljkontroll gjenstår</span>}
+          {reportMissing && <button type="button" className="quiet-button" onClick={() => show('risk')}>Se risiko og mangler ↗</button>}
+          {result.status !== 'not-calculated' && <button type="button" className="quiet-button" onClick={() => onOpen('result')}>Se kontrollert vurdering ↗</button>}
+          {property.outcome && result.status !== 'current' && <button type="button" className="primary-action" onClick={() => onOpen('basis')}>Kontroller grunnlaget for screening ↗</button>}
+        </div>
+      </section>
       <section id="investment" aria-labelledby="investment-heading"><div className="investment-section-heading"><div><p className="eyebrow">ØKONOMI</p><h2 id="investment-heading">Inntekt, kostnader og avkastning.</h2></div><p>Scenario · {basis.year ?? 'år ukjent'} · før skatt<br /><button type="button" className="quiet-button" onClick={() => show('assumptions')}>Juster leie og drift ↗</button></p></div>
         <div className="purchase-basis" aria-label="Kjøpsgrunnlag">
           <div><span>Totalt kapitalbehov</span><strong data-testid="scenario-capital">{number(scenario.capitalRequired)}{scenario.capitalRequired !== null && ' kr'}</strong><small>Pris, omkostninger og eventuell fellesgjeld</small></div>
@@ -147,7 +172,6 @@ export function InvestmentOverview({ rent, session, dispatch, importClient, onOp
           <p>Totalt kapitalbehov = kontantbehov + fellesgjeld. Egenkapital + privat lån + fellesgjeld = totalt kapitalbehov. Belåningsgrad bruker samlet gjeld / pris uten omkostninger. Kontantstrøm per måned = (årlig leie − samlet drift − renter og avdrag) / 12. Yield bruker pris uten omkostninger, og er ikke avkastning på egenkapital.</p><p>Ukjente kostnader er ikke null. Vedlikehold, ledighet, forvaltning, forsikring, strøm og eier-/leietakerfordeling må avklares. Med dokumentets delsum er avkastning etter drift og kontantstrøm foreløpige, ikke full nettoavkastning; kostnadsår kan være ukjent eller avvike fra leieåret. Ingen prisjustering. Fullstendige beregninger krever komplett drift og finansiering for samme år.</p>
           <dl className="source-summary">{(['P', 'L', 'D', 'cashRequired', 'sharedAnnualPayment'] as const).map(field => <div key={field}><dt>{{ P: 'Pris inkl. fellesgjeld', L: 'Årlig leie', D: 'Årlig eierbetalt drift', cashRequired: 'Kontantbehov', sharedAnnualPayment: 'Årlig fellesgjeldbetaling' }[field]}</dt><dd>{number(basis[field])} kr · {basis.provenance[field]}</dd></div>)}</dl><ul>{[...new Set([...basis.issues, ...scenario.issues])].map(issue => <li key={issue}>{issue}</li>)}</ul><button type="button" className="quiet-button" onClick={() => onOpen('basis')}>Rediger økonomigrunnlag ↗</button>
         </details>
-        <div className="assessment-strip"><div className="assessment-copy"><span className="eyebrow">INVESTERINGSVURDERING</span><h3>{result.status === 'current' ? result.snapshot.assessment.recommendation : result.status === 'historical' ? 'Vurderingen må oppdateres' : 'Grunnlaget må kontrolleres'}</h3><p>{result.status === 'current' ? result.snapshot.assessment.nextAction : result.status === 'historical' ? 'Tidligere vurdering gjelder et eldre grunnlag.' : 'Scenarioet er ingen kontrollert screeninganbefaling.'}</p></div><div className="risk-summary"><span>{staleProperty ? 'Gjeldende dokumentgrunnlag mangler' : session.report.status === 'missing' ? 'Rapport mangler' : reportComplete ? 'Rapportuttrekk fullført' : 'Rapportgrunnlag ufullstendig'}</span><span>{extraction && (reportComplete || tg3 + tg2 + uncertain > 0) ? `${tg3} TG3 · ${tg2} TG2${uncertain ? ` · ${uncertain} usikre kandidater` : ''} i gjeldende detaljuttrekk` : 'TG-status ikke avklart'}</span>{visualDetails.length > 0 && <span>{visualTg3} TG3 · {visualTg2} TG2 fra lokal bildeanalyse · brukerkontroll gjenstår</span>}{summaries.length > 0 && <span>{summaryTg3} TG3 · {summaryTg2} TG2 fra sammendrag · detaljkontroll gjenstår</span>}<button type="button" className="quiet-button" onClick={() => result.status !== 'not-calculated' ? onOpen('result') : show('risk')}>{result.status === 'not-calculated' ? 'Se risiko og mangler ↗' : 'Se kontrollert vurdering ↗'}</button></div></div>
       </section>
       <RiskOverview risks={risks} onDetails={() => show('risk')} onSource={showRiskSource}>{property.outcome && <div className="risk-report-upload"><label htmlFor="overview-report-file">{reportSlot.selected ? 'Bytt separat tilstandsrapport (PDF)' : 'Legg til separat tilstandsrapport (PDF)'}</label><input id="overview-report-file" type="file" accept="application/pdf,.pdf" disabled={busy || reportSlot.status === 'loading' || reportSlot.status === 'selecting'} onChange={event => { setDetail(null); void importClient.select(event.currentTarget.files?.[0] ?? null, session.prospectus, 'report') }} /><p>Integrert rapport brukes som standard. Kontroller at en separat rapport gjelder samme eiendom.</p>{reportSlot.status !== 'idle' && <ImportProgress slot={reportSlot} />}{(reportSlot.status === 'loading' || reportSlot.status === 'selecting') && <button type="button" className="quiet-button" onClick={() => { importClient.abort(); dispatch({ type: 'import-abandon' }) }}>Avbryt rapportimport</button>}{reportSlot.selected && <button type="button" className="quiet-button" onClick={() => { importClient.abort(); dispatch({ type: 'import-restore-integrated' }) }}>Bruk integrert rapport igjen</button>}</div>}</RiskOverview>
       <section className="analysis-documentation" aria-labelledby="documentation-heading"><div className="investment-section-heading"><div><p className="eyebrow">DOKUMENTASJON</p><h2 id="documentation-heading">Kilder og kontrollstatus.</h2></div><button type="button" className="quiet-button" onClick={() => show('sources')}>Åpne originaldokument ↗</button></div>

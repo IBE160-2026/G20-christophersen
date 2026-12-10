@@ -11,6 +11,8 @@ er ikke lukkebevis. Historikk og lukkede punkter skal ikke slettes.
 
 [Sluttkontrollen 10. desember](../process/arbeidsokter/2026-12-10-endelig-leveransekontroll.md#fem-nye-meglerdokumenter) gir nytt bevis for PAA-SO2. Fem ekte salgsoppgaver ga deluttrekk og ufullstendig teknisk dekning. Ingen kjent TG2/TG3 ble gjengitt med grad i grunnprofilen. PAA-SO2 og R4-S6 står åpne.
 
+[TG-oppfølgingen 10. desember](../process/arbeidsokter/2026-12-10-lokal-tg-retting.md) gjenfinner de manglende B/C-gradene med henholdsvis rapporttekst og sammendrag. PAA-SO2 står åpen for full dekning av grafiske og skannede rapporter.
+
 ## Brukertest 2026-12-08
 
 **R4-S6 / Story 5.4: Åpen.** [Selvstendig brukertest 8. desember](../process/evaluering/brukertest-2026-12-08/rapport.md#kjørbarhet-og-tid)

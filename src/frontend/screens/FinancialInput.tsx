@@ -13,6 +13,7 @@ import { validateFinancialBasis } from '../../domain/financial-basis.ts'
 import { confirmationCandidate, isFinancialConfirmed } from '../state/session.ts'
 import type { SessionAction, SessionState } from '../state/session.ts'
 import { evaluateKnownDeficiencies } from '../../domain/screening.ts'
+import { financialNames, plainFinancialText } from './control-language.ts'
 import { SourceNote, CostBreakdownInput } from './FinancialBasisInput.tsx'
 
 const fields: { id: FinancialField; label: string; description: string; unit: string }[] = [
@@ -23,8 +24,9 @@ const fields: { id: FinancialField; label: string; description: string; unit: st
   { id: 'Ymin', label: 'Minimumskrav til nettoyield', description: 'Ditt eget avkastningskrav i prosent.', unit: '%' },
 ]
 
-export function FinancialInput({ financial, sources, costItems, dispatch, session, screeningDraft }: {
+export function FinancialInput({ financial, sources, costItems, dispatch, session, screeningDraft, compact = false }: {
   listingClient?: ListingClient
+  compact?: boolean
   screeningDraft?: ScreeningDraft | null
   financial: RegisteredFinancialInput
   sources: FinancialSources
@@ -61,7 +63,12 @@ export function FinancialInput({ financial, sources, costItems, dispatch, sessio
       if (field === 'L') dispatch({ type: 'register-rent-nature', rentNature: 'expected' })
     }
   }
-  const costDetails = <CostBreakdownInput financial={financial} result={validation.costBreakdown} issues={validation.issues} dispatch={dispatch} />
+  const describe = compact ? plainFinancialText : (text: string) => text
+  const confirm = () => {
+    dispatch({ type: 'confirm-financial' })
+    if (compact && attemptValidation.issues.length === 0) dispatch({ type: 'navigate', step: 'tilstandsrapport' })
+  }
+  const costDetails = <CostBreakdownInput compact={compact} financial={financial} result={validation.costBreakdown} issues={validation.issues} dispatch={dispatch} />
   const focusedAttempt = useRef(session.confirmationAttempts)
   useEffect(() => {
     if (focusedAttempt.current === session.confirmationAttempts) return
@@ -81,20 +88,23 @@ export function FinancialInput({ financial, sources, costItems, dispatch, sessio
     const id = first.target === 'period' ? `period-${first.field}` : first.target === 'year' ? `year-${first.field}`
       : first.target === 'source' ? sourceId : first.target === 'confirmation' ? `zero-${first.field}`
         : first.target === 'cost' && costItem ? `${costItem.id}-${costControl}` : `value-${first.field}`
-    document.getElementById(id)?.focus()
+    const input = document.getElementById(id)
+    const disclosure = input?.closest('details')
+    if (disclosure) disclosure.open = true
+    input?.focus()
     // Bare et nytt eksplisitt forsøk flytter fokus, ikke løpende retting.
   }, [session.confirmationAttempts, attemptValidation, sources, costItems])
   return (
     <section className="financial-input" aria-labelledby="registration-title">
       <div className="registration-intro">
-        <h2 id="registration-title">Økonomiske forutsetninger</h2>
-        <p>For hvert beløp trenger PAA å vite hvor tallet kommer fra. Leie, drift og gjeldsbetaling må gjelde samme år.</p>
+        <h2 id="registration-title" className={compact ? 'visually-hidden' : undefined}>Økonomiske forutsetninger</h2>
+        {!compact && <p>For hvert beløp trenger PAA å vite hvor tallet kommer fra. Leie, drift og gjeldsbetaling må gjelde samme år.</p>}
         {scenarioValues.length > 0 && <button className="secondary-action" type="button" onClick={copyScenario}>Kopier tall fra investeringsoversikten</button>}
         <dl className="control-preview" aria-label="Forhåndsvisning av tallene" aria-live="polite">
           <div><dt>Avkastning etter drift</dt><dd data-testid="control-preview-net">{previewNet}</dd></div>
           <div><dt>Kontantstrøm før skatt</dt><dd data-testid="control-preview-cash">{previewCash}</dd></div>
         </dl>
-        {cash === null && metrics.cashFlowBeforeTax.issues[0] && <p className="meta">{metrics.cashFlowBeforeTax.issues[0].action}</p>}
+        {cash === null && metrics.cashFlowBeforeTax.issues[0] && <p className="meta">{describe(metrics.cashFlowBeforeTax.issues[0].action)}</p>}
       </div>
       {fields.map(({ id, label, description, unit }) => {
         const value = financial[id]
@@ -103,11 +113,52 @@ export function FinancialInput({ financial, sources, costItems, dispatch, sessio
           .filter((entry) => entry.code === 'source-conflict' || entry.code === 'unsupported-actual-rent')
           .map((entry) => `source-issue-${id}-${entry.code}`).join(' ')
         const costErrors = validation.fields[id].issues.some((entry) => entry.target === 'cost')
+        const name = compact ? financialNames[id] : id
+        const source = <SourceNote fieldName={name} field={id} value={value.rawValue} sources={sources} issues={validation.fields[id].issues} errorDescription={`${sourceErrors} ${visibleIssues.some((issue) => issue.target === 'source') ? `field-issues-${id}` : ''}`.trim()} dispatch={dispatch} />
+        const recurring = id === 'L' || id === 'D' || id === 'J'
+        const periodUnit = recurring ? { year: 'kr/år', month: 'kr/mnd', unknown: 'kr', '': 'kr' }[financial[id].period] : 'kr'
+        const displayUnit = compact && unit === 'NOK' ? periodUnit : unit
+        const period = recurring ? (
+          <div className="period-context">
+            <div className="period-field">
+              <label htmlFor={`period-${id}`}>Periode{!compact && ` for ${id}`}</label>
+              <select
+                id={`period-${id}`}
+                aria-describedby={visibleIssues.length ? `field-issues-${id}` : undefined}
+                aria-invalid={visibleIssues.some((issue) => issue.target === 'period') || undefined}
+                value={financial[id].period}
+                onChange={(event) => dispatch({
+                  type: 'register-period', field: id,
+                  period: RegisteredPeriodSchema.parse(event.target.value),
+                })}
+              >
+                <option value="">Ikke oppgitt</option>
+                <option value="year">År</option>
+                <option value="month">Måned</option>
+                <option value="unknown">Ukjent</option>
+              </select>
+            </div>
+            <div className="year-field">
+              <label htmlFor={`year-${id}`}>År{!compact && ` for ${id}`}</label>
+              <input
+                id={`year-${id}`}
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                spellCheck={false}
+                aria-describedby={visibleIssues.length ? `field-issues-${id}` : undefined}
+                aria-invalid={visibleIssues.some((issue) => issue.target === 'year') || undefined}
+                value={financial[id].year}
+                onChange={(event) => dispatch({ type: 'register-year', field: id, year: event.target.value })}
+              />
+            </div>
+          </div>
+        ) : null
         return (
           <div className="financial-row" key={id} role="group" aria-labelledby={`label-${id}`}>
             <div className="registered-value">
-              <label id={`label-${id}`} htmlFor={`value-${id}`}>{label} ({id})</label>
-              <p className="meta field-definition" id={`hint-${id}`}>{description}</p>
+              <label id={`label-${id}`} htmlFor={`value-${id}`}>{compact ? name : `${label} (${id})`}</label>
+              <p className={compact ? 'visually-hidden' : 'meta field-definition'} id={`hint-${id}`}>{description}</p>
               <div className="value-control">
                 <input
                   id={`value-${id}`}
@@ -120,51 +171,19 @@ export function FinancialInput({ financial, sources, costItems, dispatch, sessio
                   value={value.rawValue}
                   onChange={(event) => dispatch({ type: 'register-value', field: id, rawValue: event.target.value })}
                 />
-                <span id={`unit-${id}`} className="field-unit">{unit}</span>
+                <span id={`unit-${id}`} className="field-unit">{displayUnit}</span>
               </div>
               <p className="meta field-status" id={`status-${id}`}>
                 {value.rawValue === '' ? 'Ikke oppgitt' : value.rawValue === '0' ? '0 registrert' : 'Registrert'} · {value.confirmed ? 'Bekreftet' : session.changedFields.includes(id) ? 'Endret — må kontrolleres på nytt' : 'Ubekreftet'}
               </p>
             </div>
-            {id === 'L' || id === 'D' || id === 'J' ? (
-              <div className="period-context">
-                <div className="period-field">
-                  <label htmlFor={`period-${id}`}>Periode for {id}</label>
-                  <select
-                    id={`period-${id}`}
-                    aria-describedby={visibleIssues.length ? `field-issues-${id}` : undefined}
-                    aria-invalid={visibleIssues.some((issue) => issue.target === 'period') || undefined}
-                    value={financial[id].period}
-                    onChange={(event) => dispatch({
-                      type: 'register-period', field: id,
-                      period: RegisteredPeriodSchema.parse(event.target.value),
-                    })}
-                  >
-                    <option value="">Ikke oppgitt</option>
-                    <option value="year">År</option>
-                    <option value="month">Måned</option>
-                    <option value="unknown">Ukjent</option>
-                  </select>
-                </div>
-                <div className="year-field">
-                  <label htmlFor={`year-${id}`}>År for {id}</label>
-                  <input
-                    id={`year-${id}`}
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    spellCheck={false}
-                    aria-describedby={visibleIssues.length ? `field-issues-${id}` : undefined}
-                    aria-invalid={visibleIssues.some((issue) => issue.target === 'year') || undefined}
-                    value={financial[id].year}
-                    onChange={(event) => dispatch({ type: 'register-year', field: id, year: event.target.value })}
-                  />
-                </div>
-              </div>
-            ) : <div className="unchanged-period" aria-hidden="true" />}
-            <SourceNote field={id} value={value.rawValue} sources={sources} issues={validation.fields[id].issues} errorDescription={`${sourceErrors} ${visibleIssues.some((issue) => issue.target === 'source') ? `field-issues-${id}` : ''}`.trim()} dispatch={dispatch} />
+            {compact ? <details className="control-field-details">
+              <summary>{recurring ? 'Kilde, periode og år' : 'Kilde og merknad'}</summary>
+              {period}
+              {source}
+            </details> : <>{period ?? <div className="unchanged-period" aria-hidden="true" />}{source}</>}
             <div className="field-review">
-              {(id === 'L' || id === 'D' || id === 'J') && <p className="meta" id={`normalization-${id}`}>
+              {recurring && (!compact || financial[id].period === 'month') && <p className="meta" id={`normalization-${id}`}>
                 {validation.fields[id].normalization
                   ? `Registrert ${value.rawValue} NOK × ${validation.fields[id].normalization.factor} = ${validation.fields[id].normalization.annualValue} NOK/år · ${validation.fields[id].normalization.year}.`
                   : 'Oppgi beløp, periode og år for å beregne årsverdien.'}
@@ -174,30 +193,30 @@ export function FinancialInput({ financial, sources, costItems, dispatch, sessio
                   aria-describedby={visibleIssues.length ? `field-issues-${id}` : `status-${id}`}
                   aria-invalid={visibleIssues.some((issue) => issue.code === 'unconfirmed-zero') || undefined}
                   onChange={(event) => dispatch({ type: 'check-zero', field: id, checked: event.target.checked })} />
-                Jeg har kontrollert at {id} er 0 {unit}.
+                Jeg har kontrollert at {compact ? name.toLowerCase() : id} er 0 {unit}.
               </label>}
               {visibleIssues.length > 0 && <div id={`field-issues-${id}`}>{visibleIssues.map((issue) =>
-                <p className="field-issue" key={`${issue.code}-${issue.message}`}>{issue.message} {issue.action}</p>)}</div>}
+                <p className="field-issue" key={`${issue.code}-${issue.message}`}>{describe(issue.message)} {describe(issue.action)}</p>)}</div>}
             </div>
           </div>
         )
       })}
-      {screeningDraft ? <details className="control-disclosure" open={costItems.length > 0 || undefined}>
+      {compact || screeningDraft ? <details className="control-disclosure" open={costItems.length > 0 || undefined}>
         <summary>Spesifiser kostnadsinnhold ved behov</summary>
         {costDetails}
       </details> : costDetails}
       <div className="registration-note">
         <p>Tomme felt betyr ukjent. Bekreft eksplisitt hvis et beløp er 0.</p>
-        <button id="confirm-financial" className="primary-action" type="button" onClick={() => dispatch({ type: 'confirm-financial' })}>Bekreft tallgrunnlaget</button>
+        <button id="confirm-financial" className="primary-action" type="button" onClick={confirm}>Bekreft tallgrunnlaget</button>
         <p role="status" aria-live="polite" id="confirmation-status">{confirmed ? 'Tallgrunnlaget er bekreftet. Tilstandsrapport er tilgjengelig.'
-          : session.changedFields.length ? `Endret grunnlag: ${session.changedFields.join(', ')}. Kontroller og bekreft på nytt.`
+          : session.changedFields.length ? `Endret grunnlag: ${session.changedFields.map(field => compact ? financialNames[field].toLowerCase() : field).join(', ')}. Kontroller og bekreft på nytt.`
             : attempted ? 'Tallgrunnlaget er ubekreftet. Kontroller feltene og bekreft på nytt.' : ''}</p>
         {attempted && !confirmed && assessment.status === 'information-required' && <section className="local-deficiencies" aria-labelledby="deficiency-heading">
           <h2 id="deficiency-heading">{assessment.recommendation}</h2>
-          <p>{assessment.explanation}</p>
-          <p>{assessment.nextAction}</p>
+          <p>{describe(assessment.explanation)}</p>
+          <p>{describe(assessment.nextAction)}</p>
         </section>}
-        {confirmed && <button id="next-step" className="secondary-action" type="button" onClick={() => dispatch({ type: 'navigate', step: 'tilstandsrapport' })}>Fortsett til Tilstandsrapport</button>}
+        {confirmed && !compact && <button id="next-step" className="secondary-action" type="button" onClick={() => dispatch({ type: 'navigate', step: 'tilstandsrapport' })}>Fortsett til Tilstandsrapport</button>}
       </div>
     </section>
   )

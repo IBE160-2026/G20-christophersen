@@ -91,7 +91,7 @@ export function ProspectusImport({ session, dispatch, client, role }: { session:
     {view && selected && <><button type="button" className="secondary-action" onClick={() => setView(null)}>Lukk originalvisning</button><PdfViewer selected={selected} pageNumber={view.page} zoom={view.zoom} sourceIssue={null} onPage={page => setView({ ...view, page })} onZoom={zoom => setView({ ...view, zoom })} /></>}
   </section>
 }
-export function ImportCoverageControl({ session, dispatch }: { session: SessionState; dispatch: Dispatch<SessionAction> }) {
+export function ImportCoverageControl({ session, dispatch, compact = false }: { compact?: boolean; session: SessionState; dispatch: Dispatch<SessionAction> }) {
   const p = session.prospectus, outcome = technicalImport(p)
   const [view, setView] = useState<{ hash: string; page: number; zoom: number } | null>(null)
   const originals = [p.prospectus.selected, p.report.selected].filter(item => item !== null)
@@ -100,7 +100,7 @@ export function ImportCoverageControl({ session, dispatch }: { session: SessionS
   if (!outcome) return <p>Rapportgrunnlaget er ikke importert. Last opp en komplett tekstbasert rapport.</p>
   const coverageLabels = { complete: 'Fullstendig', incomplete: 'Ufullstendig', missing: 'Mangler', ambiguous: 'Uklart', unreadable: 'Uleselig' }
   const identity = p.prospectus.outcome ? propertyIdentityStatus(p.prospectus.outcome, p.report.outcome) : 'unknown'
-  return <section aria-labelledby="coverage-title"><h3 id="coverage-title">Kontroller rapportens tilhørighet og område</h3>
+  return <section aria-labelledby="coverage-title"><h3 id="coverage-title" className={compact ? 'visually-hidden' : undefined}>Kontroller rapportens tilhørighet og område</h3>
     <p>Rapportdekning: {coverageLabels[outcome.coverage.technical.status]}. Eiendomsidentitet: {identity === 'unknown' ? 'Ukjent — krever kontroll' : identity === 'conflict' ? 'Motstrid' : 'Samsvar foreslått'}. Ingen identitet gjettes fra filnavn eller dato.</p>
     {outcome.sections.map((section, index) => <p key={index}>Foreslått rapportområde: {outcome.documentName}, fysiske PDF-sider {section.startPage}–{section.endPage} ({section.certainty === 'certain' ? 'entydig forslag' : 'uklart'}).</p>)}
     {p.prospectus.outcome && <IdentityEvidence outcome={p.prospectus.outcome} onView={showSource} />}
@@ -109,9 +109,9 @@ export function ImportCoverageControl({ session, dispatch }: { session: SessionS
     {view && selected && <><button type="button" onClick={() => setView(null)}>Lukk kontrollkilde</button><PdfViewer selected={selected} pageNumber={view.page} zoom={view.zoom} sourceIssue={null} onPage={page => setView({ ...view, page })} onZoom={zoom => setView({ ...view, zoom })} /></>}
     {uniqueCoverageReasons(outcome.coverage.technical.reasons).map(reason => <p key={reason}>{reason}</p>)}
     {identity === 'conflict' && <p className="field-issue">Kjent eiendomsmotstrid. Denne rapporten kan ikke brukes. Last opp rapporten som tilhører salgsoppgaven.</p>}
-    <p>Kontroller tilhørighet mot salgsoppgaven og rapportoriginalen. Uklar grense, flere rapporter, manglende sider eller ulest rapportinnhold krever en komplett separat rapport.</p>
-    <label><input id="import-identity-check" type="checkbox" disabled={identity === 'conflict'} checked={p.identityChecked} onChange={event => dispatch({ type: 'import-identity', checked: event.target.checked })} />Jeg har kontrollert at rapporten tilhører objektet mot begge originalene (eller rapport og salgsoppgave i samme fil).</label>
-    <label><input id="import-area-check" type="checkbox" checked={p.areaChecked} disabled={outcome.coverage.technical.status !== 'complete'} onChange={event => dispatch({ type: 'import-area', checked: event.target.checked })} />Jeg har kontrollert hele det fysiske rapportområdet, inkludert start/slutt, fullstendighet og mulige TG-opplysninger utenfor området.</label>
+    {!compact && <p>Kontroller tilhørighet mot salgsoppgaven og rapportoriginalen. Uklar grense, flere rapporter, manglende sider eller ulest rapportinnhold krever en komplett separat rapport.</p>}
+    <label><input id="import-identity-check" type="checkbox" disabled={identity === 'conflict'} checked={p.identityChecked} onChange={event => dispatch({ type: 'import-identity', checked: event.target.checked })} />{compact ? 'Jeg har sjekket at rapporten gjelder denne boligen.' : 'Jeg har kontrollert at rapporten tilhører objektet mot begge originalene (eller rapport og salgsoppgave i samme fil).'}</label>
+    <label><input id="import-area-check" type="checkbox" checked={p.areaChecked} disabled={outcome.coverage.technical.status !== 'complete'} onChange={event => dispatch({ type: 'import-area', checked: event.target.checked })} />{compact ? 'Jeg har sjekket at alle rapportsidene og tilstandsgradene er med.' : 'Jeg har kontrollert hele det fysiske rapportområdet, inkludert start/slutt, fullstendighet og mulige TG-opplysninger utenfor området.'}</label>
   </section>
 }
 

@@ -1,3 +1,4 @@
+import { plainFinancialText } from './control-language.ts'
 import { analysisModeLabel } from '../../contracts/analysis-http.ts'
 import type { Dispatch } from 'react'
 import type { ScreeningAssessment } from '../../contracts/screening.ts'
@@ -29,13 +30,14 @@ function triggerText(trigger: ScreeningAssessment['triggers'][number], basis: Fi
 }
 
 /** Resultat leser bare det valgte snapshotet; aktive utkast og nye verdier er ikke beslutningsinput. */
-export function ScreeningResult({ session, dispatch }: { session: SessionState; dispatch: Dispatch<SessionAction> }) {
+export function ScreeningResult({ session, dispatch, compact = false }: { compact?: boolean; session: SessionState; dispatch: Dispatch<SessionAction> }) {
   const result = selectResult(session)
   const back = (step: 'tallgrunnlag' | 'kontroller-funn') => dispatch({ type: 'navigate', step })
   if (result.status === 'not-calculated') return <section className="screening-result">
     <h2>Ikke beregnet</h2><p>Kontroller og bekreft tallgrunnlaget og gjeldende funnliste. Registrer separat status for alvorlig TG3 før første resultat.</p>
     <button className="secondary-action" type="button" onClick={() => back('tallgrunnlag')}>Endre tallgrunnlag</button>
   </section>
+  const describe = compact ? plainFinancialText : (text: string) => text
   const { assessment } = result.snapshot
   const basis = assessment.basis.reportBasis
   const outcome = basis.outcome
@@ -60,34 +62,8 @@ export function ScreeningResult({ session, dispatch }: { session: SessionState; 
     dispatch({ type: 'report-view', generation: session.report.generation, view: { ...session.report.view, findingId: historical ? null : findingId, pdfPage } })
     back('kontroller-funn')
   }
-  return <div className={`screening-result${historical ? ' screening-result-historical' : ''}`}>
-    {historical && <section className="result-stale" aria-label="Resultatets gyldighet">
-      <h2>Utdatert / Må bekreftes på nytt</h2>
-      <p>Historisk resultat fra forrige vurdering. Anbefaling, tall og funn nedenfor gjelder bare det tidligere grunnlaget.</p>
-      <ul>{result.changes.map((change, index) => <li key={index}>{change.message} {change.nextAction}</li>)}</ul>
-    </section>}
-    <section className={`recommendation recommendation-${historical ? 'historical' : assessment.status}`} aria-labelledby="recommendation-title">
-      <p className="meta">{historical ? 'Tidligere kontrollert vurdering' : 'Kontrollert vurdering'}</p>
-      <h2 id="recommendation-title">{assessment.recommendation}</h2>
-      <p>{assessment.status === 'information-required' ? assessment.explanation.split('. ')[0] + '.' : assessment.explanation}</p>
-      <h3>Dette avgjorde vurderingen</h3>
-      <ul className="result-triggers">{displayedTriggers.map(({ trigger, text }, index) => <li key={index}>
-        <p>{text}</p>
-        {trigger.kind === 'economic' && <p>{trigger.target === 'netYield'
-          ? `Nettoyield: ${metrics.netYield.displayValue} % · Ditt avkastningskrav (Ymin): ${metrics.netYield.threshold?.minimumDetailValue} %. Regelen bruker uavrundet grunnlag.`
-          : `Kontantstrøm før skatt: ${metrics.cashFlowBeforeTax.displayValue} kr/år · Nullgrense: 0 kr/år. Regelen bruker uavrundet grunnlag.`}</p>}
-        {'action' in trigger && <p>{trigger.action}</p>}
-      </li>)}</ul>
-      <p>Screeningen gjelder førstevurderingen. Du tar selv investeringsbeslutningen.</p>
-      <p className="result-next-action"><strong>Neste handling:</strong> {assessment.nextAction}</p>
-    </section>
-    <div className="result-actions">
-      <button className="secondary-action" type="button" onClick={() => back('tallgrunnlag')}>Endre tallgrunnlag</button>
-      <button className="secondary-action" type="button" aria-disabled={!canReturnToFindings} aria-describedby={!canReturnToFindings ? 'result-report-return-reason' : undefined} onClick={() => { if (canReturnToFindings) back('kontroller-funn') }}>Gå tilbake til rapportfunn</button>
-      {!canReturnToFindings && <p id="result-report-return-reason">Kontroller og bekreft gjeldende tallgrunnlag og fullfør rapportanalysen før retur til rapportfunn.</p>}
-    </div>
-    {result.unusedDraftFindingIds.length > 0 && <p className="result-draft">Ubrukt korrigeringsutkast for {result.unusedDraftFindingIds.join(', ')} inngår ikke i resultatet. Gjeldende brukt grunnlag er bevart.</p>}
-    <FinancialMetrics result={result} showHistorySummary={false} />
+  const evidence = <>
+    <FinancialMetrics compact={compact} result={result} showHistorySummary={false} />
     <section className="result-report" aria-labelledby="result-report-title">
       <h2 id="result-report-title">Rapportfunn og kontrollgrunnlag</h2>
       <p>{basis.reportIdentity?.documentName ?? 'Ingen rapport'} · {basis.status === 'completed' ? 'Analyse fullført' : 'Ufullført rapportgrunnlag'} · {listAssessment.confirmed ? 'Funnliste bekreftet' : 'Funnliste ikke bekreftet'}</p>
@@ -107,7 +83,7 @@ export function ScreeningResult({ session, dispatch }: { session: SessionState; 
           <p>{origin.source?.documentName ?? 'Dokument ikke oppgitt'} · PDF-side {origin.source?.pdfPage ?? 'ikke oppgitt'}</p>
           <p>Oppgitt rapporthash: {origin.source?.reportHash ?? 'Ikke oppgitt'} · Funn-ID: {origin.findingId}</p>
           {candidate.kind === 'uncertain' && candidate.issues.map(issue => <p key={issue.code}>Usikker kilde/grad: {issue.reason}</p>)}
-          {origin.uncertainties.map((text, index) => <p key={index}>Usikkerhet: {text}</p>)}
+          {origin.uncertainties.map((text, index) => <p key={index}>Usikkerhet: {describe(text)}</p>)}
           {control?.correction && <><h4>Brukerens korrigering</h4>{control.rejection && <p>Historisk korrigering — ikke aktivt rapportfunn.</p>}<p>{control.correction.grade} · {control.correction.description}</p><p>{control.correction.source.documentName} · PDF-side {control.correction.source.pdfPage}</p></>}
           <p>{control?.rejection ? 'Brukeravvist — ikke aktivt rapportfunn. Avvisningen er ikke teknisk avklaring.' : control?.confirmedRevision === (control?.revision ?? 0) ? 'Kontrollert og bekreftet av deg mot originalrapporten.' : 'Ikke kontrollert og bekreftet.'}</p>
           {finding?.grade === 'TG3' && <><h4>Separat brukeropplysning om TG3</h4>
@@ -139,5 +115,37 @@ export function ScreeningResult({ session, dispatch }: { session: SessionState; 
       </details>
     </section>
 
+  </>
+  return <div className={`screening-result${historical ? ' screening-result-historical' : ''}`}>
+    {historical && <section className="result-stale" aria-label="Resultatets gyldighet">
+      <h2>Utdatert / Må bekreftes på nytt</h2>
+      <p>Historisk resultat fra forrige vurdering. Anbefaling, tall og funn nedenfor gjelder bare det tidligere grunnlaget.</p>
+      <ul>{result.changes.map((change, index) => <li key={index}>{describe(change.message)} {describe(change.nextAction)}</li>)}</ul>
+    </section>}
+    <section className={`recommendation recommendation-${historical ? 'historical' : assessment.status}`} aria-labelledby="recommendation-title">
+      <p className="meta">{historical ? 'Tidligere kontrollert vurdering' : 'Kontrollert vurdering'}</p>
+      <h2 id="recommendation-title">{assessment.recommendation}</h2>
+      <p>{assessment.status === 'information-required' ? assessment.explanation.split('. ')[0] + '.' : assessment.explanation}</p>
+      <h3>Dette avgjorde vurderingen</h3>
+      <ul className="result-triggers">{displayedTriggers.map(({ trigger, text }, index) => <li key={index}>
+        <p>{describe(text)}</p>
+        {trigger.kind === 'economic' && <p>{trigger.target === 'netYield'
+          ? `Nettoyield: ${metrics.netYield.displayValue} % · Ditt avkastningskrav${compact ? '' : ' (Ymin)'}: ${metrics.netYield.threshold?.minimumDetailValue} %. Regelen bruker uavrundet grunnlag.`
+          : `Kontantstrøm før skatt: ${metrics.cashFlowBeforeTax.displayValue} kr/år · Nullgrense: 0 kr/år. Regelen bruker uavrundet grunnlag.`}</p>}
+        {'action' in trigger && <p>{describe(trigger.action)}</p>}
+      </li>)}</ul>
+      <p>Screeningen gjelder førstevurderingen. Du tar selv investeringsbeslutningen.</p>
+      <p className="result-next-action"><strong>Neste handling:</strong> {assessment.nextAction}</p>
+    </section>
+    <div className="result-actions">
+      <button className="secondary-action" type="button" onClick={() => back('tallgrunnlag')}>Endre tallgrunnlag</button>
+      <button className="secondary-action" type="button" aria-disabled={!canReturnToFindings} aria-describedby={!canReturnToFindings ? 'result-report-return-reason' : undefined} onClick={() => { if (canReturnToFindings) back('kontroller-funn') }}>Gå tilbake til rapportfunn</button>
+      {!canReturnToFindings && <p id="result-report-return-reason">Kontroller og bekreft gjeldende tallgrunnlag og fullfør rapportanalysen før retur til rapportfunn.</p>}
+    </div>
+    {result.unusedDraftFindingIds.length > 0 && <p className="result-draft">Ubrukt korrigeringsutkast for {result.unusedDraftFindingIds.join(', ')} inngår ikke i resultatet. Gjeldende brukt grunnlag er bevart.</p>}
+    {compact ? <details className="control-disclosure">
+      <summary>Beregningsgrunnlag og rapportkilder</summary>
+      {evidence}
+    </details> : evidence}
   </div>
 }

@@ -10,19 +10,28 @@ async function importProspectus(page:Page,name='mixed-12.pdf'){
   await expect(page.locator('#value-P')).toHaveValue('3200000')
   await expect(page.locator('#status-P')).toContainText('Ubekreftet')
 }
+async function showFinancialMetadata(page: Page, field: string) {
+  const details = page.locator('.financial-row').filter({ has: page.locator(`#value-${field}`) }).locator('details.control-field-details')
+  if (await details.count() && await details.getAttribute('open') === null) await details.locator('summary').click()
+}
+
 async function values(page:Page,key:'go'|'reject'|'missing',overrides:Partial<Record<'L'|'D'|'J'|'Ymin',string>>={}){
   const data={...oracle.screening[key],...overrides}
   for(const field of ['P','L','D','J','Ymin'] as const){
     if(field!=='P')await page.locator(`#value-${field}`).fill(data[field as 'L'|'D'|'J'|'Ymin'])
+    await showFinancialMetadata(page, field)
     await page.locator(`#source-kind-${field}`).selectOption('assumption');await page.locator(`#source-${field}`).fill(`Kontrollert syntetisk ${field}`)
   }
   for(const field of ['L','D','J']){await page.locator(`#period-${field}`).selectOption('year');await page.locator(`#year-${field}`).fill('2026')}
   await page.locator('#rent-nature-L').selectOption('expected')
-  await page.locator('#confirm-financial').click();await page.locator('#next-step').click()
+  await page.locator('#confirm-financial').click()
+  if (await page.locator('#next-step').count()) await page.locator('#next-step').click()
 }
 async function control(page:Page,key:'go'|'reject'|'missing'){
   await page.locator('#import-identity-check').check();await page.locator('#import-area-check').check()
-  await page.getByRole('button',{name:'Gå til Kontroller funn',exact:true}).click()
+  const next = page.getByRole('button', {name:'Gå til Kontroller funn', exact:true})
+  if (await next.count()) await next.click()
+  await expect(page.locator('#findings-title')).toBeVisible()
   for(const row of await page.locator('.finding-list > li').all()){
     await row.locator('.finding-select').click();await row.getByRole('button',{name:'Bekreft',exact:true}).click()
     if((await row.locator('.finding-select').innerText()).startsWith('TG3')){
@@ -43,7 +52,11 @@ async function startOverviewScreening(page: Page) {
   const assessment = page.locator('.assessment-strip')
   await expect(assessment.getByRole('heading')).toHaveText('Innhent mer informasjon')
   await assessment.getByRole('button', { name: 'Kontroller grunnlaget for screening ↗' }).click()
-  await expect(page.locator('#value-P')).toHaveValue('3200000')
+  await expect(page.getByRole('heading', { name: 'Bak tallene', exact: true })).toBeVisible()
+  await expect(page.getByRole('navigation')).toHaveCount(0)
+  await expect(page.getByRole('textbox', { name: 'Kjøpspris med fellesgjeld', exact: true })).toHaveValue('3200000')
+  await expect(page.getByRole('heading', { name: 'Tilstandsrapport og funn' })).toBeAttached()
+  await expect(page.getByRole('heading', { name: 'Kontrollert vurdering' })).toBeAttached()
 }
 
 const backToOverview = (page: Page) => page.getByRole('button', { name: '← Tilbake til investeringsoversikten' }).click()
@@ -90,18 +103,20 @@ test('likhet med tersklene består; ny bekreftet leie eller gjeldsbetaling gir �
   await values(page, 'go', { L: '284000', J: '224000' })
   await control(page, 'go')
   await expect(page.locator('#recommendation-title')).toHaveText('Gå videre')
+  await page.getByText('Beregningsgrunnlag og rapportkilder', { exact: true }).click()
   await expect(page.locator('.financial-metric').nth(2)).toContainText('7,000 %')
   await expect(page.locator('.financial-metric').nth(3)).toContainText('0 kr/år')
   for (const change of [{ L: '283999', J: '224000' }, { L: '284000', J: '224001' }]) {
     await backToOverview(page)
     await page.getByTestId('open-financial-basis').click()
+    await page.locator('.control-section > summary').click()
     await page.locator('#value-L').fill(change.L)
     await page.locator('#value-J').fill(change.J)
     await backToOverview(page)
     await expect(page.getByRole('button', { name: 'Se tidligere kontrollert vurdering ↗' })).toBeVisible()
     await page.getByRole('button', { name: 'Kontroller grunnlaget for screening ↗' }).click()
     await page.locator('#confirm-financial').click()
-    await page.getByRole('navigation').getByRole('button', { name: /Resultat/ }).click()
+    await page.getByRole('button', { name: 'Beregn og vis resultat', exact: true }).click()
     await expect(page.locator('#recommendation-title')).toHaveText('Forkast')
     await expect(page.locator('.result-triggers')).toContainText(change.L === '283999' ? 'uavrundet grunnlag' : 'Nullgrense: 0 kr/år')
   }
@@ -172,10 +187,12 @@ test('SO-AC9/11: kontrollert dokumentøkonomi og delt slider/finansiering fyller
   await expect(page.locator('#status-P')).toContainText('Ubekreftet')
   for(const field of ['L','Ymin'] as const){
     await page.locator(`#value-${field}`).fill(field==='L'?'400000':'7')
+    await showFinancialMetadata(page, field)
     await page.locator(`#source-kind-${field}`).selectOption('assumption');await page.locator(`#source-${field}`).fill(`Nødvendig brukerforutsetning ${field}`)
   }
   await page.locator('#period-L').selectOption('year');await page.locator('#year-L').fill('2026');await page.locator('#rent-nature-L').selectOption('expected')
-  await page.locator('#confirm-financial').click();await page.locator('#next-step').click();await control(page,'go')
+  await page.locator('#confirm-financial').click()
+  if (await page.locator('#next-step').count()) await page.locator('#next-step').click();await control(page,'go')
   await expect(page.locator('#recommendation-title')).toHaveText('Gå videre')
   await page.screenshot({path:info.outputPath('dokument-finansiering-resultat.png'),fullPage:true})
 })

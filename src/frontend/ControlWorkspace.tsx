@@ -13,9 +13,62 @@ import { selectResult } from './state/result.ts'
 import { FinancialInput } from './screens/FinancialInput.tsx'
 import { isFinancialConfirmed } from './state/session.ts'
 
-export function ControlWorkspace({ session, dispatch, importClient, client, listingClient, screeningDraft }: {
-  session: SessionState; dispatch: Dispatch<SessionAction>; importClient: ImportClient; client: ReportClient; listingClient: ListingClient; screeningDraft?: ScreeningDraft | null
-}) {
+type WorkspaceProps = {
+  session: SessionState; dispatch: Dispatch<SessionAction>; importClient: ImportClient; client: ReportClient; listingClient: ListingClient; screeningDraft?: ScreeningDraft | null; singlePage?: boolean
+}
+
+export function ControlWorkspace(props: WorkspaceProps) {
+  return props.singlePage ? <DocumentControlPage {...props} /> : <LegacyControlWorkspace {...props} />
+}
+
+function DocumentControlPage({ session, dispatch, importClient, client, listingClient, screeningDraft }: WorkspaceProps) {
+  const title = useRef<HTMLHeadingElement>(null)
+  const economy = useRef<HTMLDetailsElement>(null)
+  const report = useRef<HTMLHeadingElement>(null)
+  const resultHeading = useRef<HTMLHeadingElement>(null)
+  const confirmed = isFinancialConfirmed(session)
+  const result = selectResult(session)
+  const canCalculate = confirmed && findingListAssessment(session.report).controlCompleted
+  const previous = useRef<{ step: SessionState['currentStep']; confirmed: boolean } | null>(null)
+  useEffect(() => {
+    const last = previous.current
+    previous.current = { step: session.currentStep, confirmed }
+    if (last && last.step === session.currentStep && last.confirmed === confirmed) return
+    if (session.currentStep === 'resultat' && (!last || last.step !== 'resultat')) resultHeading.current?.focus()
+    else if (!last) title.current?.focus()
+    else if (session.currentStep === 'tallgrunnlag' && last.step !== 'tallgrunnlag') {
+      if (economy.current) economy.current.open = true
+      economy.current?.querySelector('summary')?.focus()
+    } else if (confirmed) report.current?.focus()
+  }, [session.currentStep, confirmed])
+  return <div className="app-shell control-workspace document-control">
+    <main className="workspace" aria-labelledby="document-control-title">
+      <h1 ref={title} tabIndex={-1} id="document-control-title">Bak tallene</h1>
+      <p>Kontroller tall og rapportfunn her hvis du vil bekrefte vurderingen.</p>
+      <details ref={economy} className="control-section" open={!confirmed || undefined}>
+        <summary>Økonomi{confirmed ? ' · Bekreftet' : ''}</summary>
+        <FinancialInput compact financial={session.financial} sources={session.sources} costItems={session.costItems} session={session} dispatch={dispatch} listingClient={listingClient} screeningDraft={screeningDraft} />
+        <details className="control-disclosure">
+          <summary>Økonomikilder fra salgsoppgaven</summary>
+          <ProspectusImport session={session} dispatch={dispatch} client={importClient} role="prospectus" />
+        </details>
+      </details>
+      <section className="control-section" aria-labelledby="document-control-report">
+        <h2 ref={report} tabIndex={-1} id="document-control-report">Tilstandsrapport og funn</h2>
+        {confirmed ? <ReportAnalysis compact session={session} dispatch={dispatch} client={client} importClient={importClient} />
+          : <p>Bekreft økonomien for å kontrollere rapportfunnene.</p>}
+      </section>
+      <section className="control-section" aria-labelledby="document-control-result">
+        <h2 id="document-control-result" tabIndex={-1} ref={resultHeading}>Kontrollert vurdering</h2>
+        {canCalculate && result.status !== 'current' && <button className="primary-action" type="button" onClick={() => dispatch({ type: 'navigate', step: 'resultat' })}>Beregn og vis resultat</button>}
+        {result.status === 'not-calculated' ? !canCalculate && <p>Bekreft økonomi og rapportfunn for å beregne vurderingen.</p>
+          : <ScreeningResult compact session={session} dispatch={dispatch} />}
+      </section>
+    </main>
+  </div>
+}
+
+function LegacyControlWorkspace({ session, dispatch, importClient, client, listingClient, screeningDraft }: WorkspaceProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   const previousStep = useRef(session.currentStep)
   const confirmed = isFinancialConfirmed(session)

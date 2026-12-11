@@ -74,7 +74,7 @@ test('A: faktisk lokal PDF, egne forutsetninger og interaktiv økonomi uten auto
   await expect(page.locator('#value-L')).toHaveValue('252000'); await expect(page.locator('#status-L')).toContainText('Ubekreftet')
   await expect(page.locator('#source-kind-L')).toHaveValue('assumption')
   await expect(page.locator('#source-kind-D')).toHaveValue('assumption')
-  await expect(page.getByRole('navigation').getByRole('button', { name: /Tilstandsrapport/ })).toHaveAttribute('aria-disabled', 'true')
+  await expect(page.locator('.document-control')).toContainText('Bekreft økonomien for å kontrollere rapportfunnene.')
   await page.getByRole('button', { name: '← Tilbake til investeringsoversikten' }).click()
   await expect(page.locator('#scenario-equity')).toHaveValue('1000000')
   await page.locator('#scenario-rate').fill('5,5')
@@ -114,14 +114,15 @@ test('A: scenario endrer aldri kontrollert vurdering, TG3 eller resultatets snap
   await page.getByTestId('open-financial-basis').click()
   for (const [field, value] of Object.entries({ P: '3200000', L: '252000', D: '48000', J: '164907.84', Ymin: '6' })) {
     await page.locator(`#value-${field}`).fill(value)
+    await page.locator('.financial-row').filter({ has: page.locator(`#value-${field}`) }).locator('summary').click()
     await page.locator(`#source-kind-${field}`).selectOption('assumption')
     await page.locator(`#source-${field}`).fill(`Egen syntetisk testforutsetning ${field}`)
   }
   for (const field of ['L', 'D', 'J']) { await page.locator(`#period-${field}`).selectOption('year'); await page.locator(`#year-${field}`).fill('2026') }
   await page.locator('#rent-nature-L').selectOption('expected')
-  await page.locator('#confirm-financial').click(); await page.locator('#next-step').click()
+  await page.locator('#confirm-financial').click()
   await page.locator('#import-identity-check').check(); await page.locator('#import-area-check').check()
-  await page.getByRole('button', { name: 'Gå til Kontroller funn', exact: true }).click()
+  await expect(page.locator('#findings-title')).toBeVisible()
   for (const row of await page.locator('.finding-list > li').all()) {
     await row.locator('.finding-select').click(); await row.getByRole('button', { name: 'Bekreft', exact: true }).click()
     if ((await row.locator('.finding-select').innerText()).startsWith('TG3')) await page.getByLabel('TG3-status for gjeldende forhold').selectOption('unresolved')
@@ -136,6 +137,7 @@ test('A: scenario endrer aldri kontrollert vurdering, TG3 eller resultatets snap
   await expect(page.locator('.assessment-copy')).toContainText('Innhent mer informasjon')
   await page.getByRole('button', { name: 'Kontrollert vurdering: Innhent mer informasjon ↗' }).click()
   expect(await page.locator('.screening-result').innerText()).toBe(before)
+  await page.getByText('Beregningsgrunnlag og rapportkilder', { exact: true }).click()
   await expect(page.locator('.result-tg3')).toContainText('Uavklart')
   await page.getByRole('button', { name: '← Tilbake til investeringsoversikten' }).click()
   await page.locator('#import-file-prospectus').evaluate((input: HTMLInputElement) => { const files = new DataTransfer(); files.items.add(new File([new ArrayBuffer(50 * 1024 * 1024 + 1)], 'for-stor.pdf', { type: 'application/pdf' })); input.files = files.files; input.dispatchEvent(new Event('change', { bubbles: true })) })
@@ -233,7 +235,7 @@ test('A: automatisk leie fra ekte PDF-import gir sporbar forventning og bevarer 
   await page.getByTestId('open-financial-basis').click()
   await expect(page.locator('#value-L')).toHaveValue('')
   await expect(page.locator('#status-L')).toContainText('Ubekreftet')
-  await expect(page.getByRole('navigation').getByRole('button', { name: /Tilstandsrapport/ })).toHaveAttribute('aria-disabled', 'true')
+  await expect(page.locator('.document-control')).toContainText('Bekreft økonomien for å kontrollere rapportfunnene.')
   await page.getByRole('button', { name: '← Tilbake til investeringsoversikten' }).click()
   await assumptions(page)
   await expect(page.getByTestId('scenario-gross')).toContainText('8,40')

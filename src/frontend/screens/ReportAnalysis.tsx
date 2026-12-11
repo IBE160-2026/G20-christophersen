@@ -15,8 +15,8 @@ import { reportDeficiencies, analysisStatus, currentFinding, findingListAssessme
 import type { SessionAction, SessionState } from '../state/session.ts'
 import { isFinancialConfirmed } from '../state/session.ts'
 
-export function ReportAnalysis({ session, dispatch, client, importClient }: {
-  session: SessionState; dispatch: Dispatch<SessionAction>; client: ReportClient; importClient?: ImportClient
+export function ReportAnalysis({ session, dispatch, client, importClient, compact = false }: {
+  session: SessionState; dispatch: Dispatch<SessionAction>; client: ReportClient; importClient?: ImportClient; compact?: boolean
 }) {
   const imported = Boolean(session.prospectus.prospectus.selected)
   const report = session.report
@@ -24,6 +24,10 @@ export function ReportAnalysis({ session, dispatch, client, importClient }: {
   const selectedButton = useRef<HTMLButtonElement>(null)
   const outcome = report.outcome
   const extraction = outcome?.status === 'completed' ? outcome : outcome?.partialResult
+  const coverageChecked = session.prospectus.identityChecked && session.prospectus.areaChecked
+  const showFindings = compact
+    ? report.status === 'completed' && (coverageChecked || !report.documentImportGate?.coverageComplete)
+    : session.currentStep === 'kontroller-funn'
   const deficiencies = reportDeficiencies(report)
   const listAssessment = findingListAssessment(report)
   const selectedFinding = report.view.findingId ? currentFinding(report, report.view.findingId) : null
@@ -35,30 +39,36 @@ export function ReportAnalysis({ session, dispatch, client, importClient }: {
   const onView = (view: typeof report.view) => dispatch({ type: 'report-view', generation: report.generation, view })
   useEffect(() => {
     const element = list.current
-    if (session.currentStep !== 'kontroller-funn' || report.status !== 'completed' || !element) return
+    if (!showFindings || report.status !== 'completed' || !element) return
     // Først synlig listestart, ikke seksjonens kant/padding, gir ferdiglistehendelse.
     const observer = new IntersectionObserver(entries => {
       if (entries.some(entry => entry.isIntersecting && entry.intersectionRatio >= 1)) {
         dispatch({ type: 'report-list-visible', generation: report.generation })
         observer.disconnect()
       }
-    }, { root: element.closest('.workspace'), threshold: 1 })
+    }, { root: compact ? null : element.closest('.workspace'), threshold: 1 })
     observer.observe(element)
     return () => observer.disconnect()
-  }, [report.status, report.generation, session.currentStep, dispatch])
+  }, [report.status, report.generation, showFindings, dispatch, compact])
   const canStart = isFinancialConfirmed(session) && report.selected !== null && ['ready', 'failed'].includes(report.status)
   return <section className="financial-input report-analysis" aria-labelledby="report-next-title">
-    <h2 id="report-next-title">{session.currentStep === 'kontroller-funn' ? 'Sjekk funnene mot originalen' : 'Rapportgrunnlag'}</h2>
-    {imported && importClient && <details className="control-disclosure" open={session.currentStep !== 'kontroller-funn' || undefined}>
+    <h2 id="report-next-title" className={compact ? 'visually-hidden' : undefined}>{session.currentStep === 'kontroller-funn' ? 'Sjekk funnene mot originalen' : 'Rapportgrunnlag'}</h2>
+    {imported && importClient && (compact ? <>
+      <ImportCoverageControl compact session={session} dispatch={dispatch} />
+      <details className="control-disclosure">
+        <summary>Legg til eller bytt separat rapport</summary>
+        <ProspectusImport session={session} dispatch={dispatch} client={importClient} role="report" />
+      </details>
+    </> : <details className="control-disclosure" open={session.currentStep !== 'kontroller-funn' || undefined}>
       <summary>Rapportområde, tilhørighet og fil</summary>
       <ImportCoverageControl session={session} dispatch={dispatch} />
       <ProspectusImport session={session} dispatch={dispatch} client={importClient} role="report" />
-    </details>}
+    </details>)}
     {!imported && <p>{analysisModeLabel(session.report.mode)}. Velg én tekstbasert PDF på høyst 30 sider og 50 MiB.</p>}
     {!imported && session.currentStep === 'tilstandsrapport' && <><label htmlFor="report-file">Velg tilstandsrapport (PDF)</label>
     <input id="report-file" type="file" accept="application/pdf,.pdf" onChange={event => { void client.select(event.currentTarget.files?.[0] ?? null, report) }} /></>}
-    {report.selected && <details className="report-identity"><summary>Gjeldende dokument: <strong>{report.selected.file.name}</strong></summary><p>SHA-256: {report.selected.hash}</p></details>}
-    <p id="analysis-status">{analysisStatus(report)}</p>
+    {!compact && report.selected && <details className="report-identity"><summary>Gjeldende dokument: <strong>{report.selected.file.name}</strong></summary><p>SHA-256: {report.selected.hash}</p></details>}
+    {!compact && <p id="analysis-status">{analysisStatus(report)}</p>}
     {!imported && <p id="analysis-start-reason">{!isFinancialConfirmed(session) ? 'Kontroller og bekreft gyldig tallgrunnlag før analyse.'
       : !report.selected ? 'Velg én rapport før du starter analysen.'
         : report.status === 'completed' ? 'Uendret rapportuttrekk gjenbrukes. Velg en ny rapport for ny analyse.'
@@ -74,7 +84,7 @@ export function ReportAnalysis({ session, dispatch, client, importClient }: {
       {outcome.error.target?.kind === 'page' && <p>Berørt PDF-side: {outcome.error.target.pdfPage}</p>}
       {outcome.error.target?.kind === 'finding' && <p>Berørt funn: {outcome.error.target.findingId}</p>}
     </div>}
-    {(session.currentStep === 'kontroller-funn' || outcome?.status === 'failed') && extraction && <section className="report-findings" aria-labelledby="findings-title"
+    {(showFindings || outcome?.status === 'failed') && extraction && <section className="report-findings" aria-labelledby="findings-title"
       data-list-visible-generation={report.listVisibleGeneration ?? undefined}>
       <h2 ref={list} id="findings-title">{outcome?.status === 'failed' ? 'Delresultat — ufullstendig analyse' : listAssessment.confirmed ? 'Funnliste — bekreftet' : 'Funnliste — ikke bekreftet'}</h2>
       {outcome?.status === 'completed' && extraction.findings.length === 0 && extraction.uncertainCandidates.length === 0
@@ -115,18 +125,18 @@ export function ReportAnalysis({ session, dispatch, client, importClient }: {
       </ol>
       </SourceReview>
       {extraction.limitations.length > 0 && <div><h3>Begrensninger</h3><ul className="limitation-reviews">{extraction.limitations.map((text, index) => <LimitationReviewControl key={`${outcome?.requestId}-${report.listRevision}-${report.tg3Revision}-${index}-${text}`} report={report} index={index} dispatch={dispatch} />)}</ul></div>}
-      <p>Fullført analyse er ikke brukerens kontroll eller bekreftelse av funnlisten.</p>
-      {outcome?.status === 'completed' && <FindingListControl report={report} dispatch={dispatch} />}
+      {!compact && <p>Fullført analyse er ikke brukerens kontroll eller bekreftelse av funnlisten.</p>}
+      {outcome?.status === 'completed' && <FindingListControl compact={compact} report={report} dispatch={dispatch} />}
     </section>}
-    {deficiencies.status === 'information-required' && <aside className="local-deficiencies" aria-labelledby="report-deficiencies-title">
+    {!compact && deficiencies.status === 'information-required' && <aside className="local-deficiencies" aria-labelledby="report-deficiencies-title">
       <h2 id="report-deficiencies-title">{deficiencies.recommendation}</h2>
       <ul>{deficiencies.triggers.map((trigger, index) => <li key={index}>{trigger.message}</li>)}</ul>
       <p>{deficiencies.nextAction}</p>
     </aside>}
-    {deficiencies.status === 'no-known-deficiencies' && <p className="report-sufficiency">Ingen kjent rapportmangel i det kontrollerte grunnlaget. Dette er ingen screeninganbefaling.</p>}
-    {report.status === 'completed' && session.currentStep !== 'kontroller-funn' && <button className="secondary-action" type="button" onClick={() => dispatch({ type: 'navigate', step: 'kontroller-funn' })}>Gå til Kontroller funn</button>}
-    {session.currentStep === 'kontroller-funn' && listAssessment.controlCompleted && <button className="primary-action" type="button" onClick={() => dispatch({ type: 'navigate', step: 'resultat' })}>{session.resultSnapshot ? 'Vis resultat' : 'Beregn og vis resultat'}</button>}
-    {session.currentStep === 'kontroller-funn' && <button className="secondary-action" type="button" onClick={() => dispatch({ type: 'navigate', step: 'tilstandsrapport' })}>Tilbake til Tilstandsrapport</button>}
-    <button className="secondary-action" type="button" onClick={() => dispatch({ type: 'navigate', step: 'tallgrunnlag' })}>Tilbake til Tallgrunnlag</button>
+    {!compact && deficiencies.status === 'no-known-deficiencies' && <p className="report-sufficiency">Ingen kjent rapportmangel i det kontrollerte grunnlaget. Dette er ingen screeninganbefaling.</p>}
+    {!compact && report.status === 'completed' && session.currentStep !== 'kontroller-funn' && <button className="secondary-action" type="button" onClick={() => dispatch({ type: 'navigate', step: 'kontroller-funn' })}>Gå til Kontroller funn</button>}
+    {!compact && session.currentStep === 'kontroller-funn' && listAssessment.controlCompleted && <button className="primary-action" type="button" onClick={() => dispatch({ type: 'navigate', step: 'resultat' })}>{session.resultSnapshot ? 'Vis resultat' : 'Beregn og vis resultat'}</button>}
+    {!compact && session.currentStep === 'kontroller-funn' && <button className="secondary-action" type="button" onClick={() => dispatch({ type: 'navigate', step: 'tilstandsrapport' })}>Tilbake til Tilstandsrapport</button>}
+    {!compact && <button className="secondary-action" type="button" onClick={() => dispatch({ type: 'navigate', step: 'tallgrunnlag' })}>Tilbake til Tallgrunnlag</button>}
   </section>
 }

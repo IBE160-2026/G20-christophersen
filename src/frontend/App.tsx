@@ -18,6 +18,7 @@ import './investment/concept-a.css'
 export default function App({ mode = 'demo' }: { mode?: 'demo' | 'live' }) {
   const [session, dispatch] = useReducer(sessionReducer, mode, createInitialSession)
   const [controlsOpen, setControlsOpen] = useState(false)
+  const [singlePage, setSinglePage] = useState(false)
   const [importClient] = useState(() => new ImportClient(dispatch))
   const [listingClient] = useState(() => new ListingClient(dispatch))
   useEffect(() => { listingClient.abort() }, [session.listing.generation, listingClient])
@@ -58,6 +59,7 @@ export default function App({ mode = 'demo' }: { mode?: 'demo' | 'live' }) {
   }, [])
   const open = (section: 'basis' | 'report' | 'result' = 'basis', draft?: ScreeningDraft) => {
     setScreeningDraft(draft ? { key: objectKey, draft } : null)
+    setSinglePage(slot.status === 'imported' && slot.outcome !== null)
     const step = section === 'result' && session.resultSnapshot ? 'resultat'
       : section === 'report' && isFinancialConfirmed(session) ? 'tilstandsrapport' : 'tallgrunnlag'
     dispatch({ type: 'navigate', step })
@@ -67,7 +69,7 @@ export default function App({ mode = 'demo' }: { mode?: 'demo' | 'live' }) {
   return <div className="investment-shell">
     {controlsOpen ? <>
       <div className="control-heading app-header"><button type="button" className="quiet-button" onClick={() => { setControlsOpen(false); window.scrollTo(0, 0); requestAnimationFrame(() => overview.current?.focus()) }}>← Tilbake til investeringsoversikten</button><span className="meta">{localDocumentImport ? 'Offline · lokalt dokumentuttrekk' : analysisModeLabel(session.report.mode)}</span></div>
-      <ControlWorkspace session={session} dispatch={controlDispatch} importClient={importClient} client={client} listingClient={listingClient} screeningDraft={screeningDraft?.key === objectKey ? screeningDraft.draft : null} />
+      <ControlWorkspace singlePage={singlePage} session={session} dispatch={controlDispatch} importClient={importClient} client={client} listingClient={listingClient} screeningDraft={screeningDraft?.key === objectKey ? screeningDraft.draft : null} />
     </> : <InvestmentOverview rent={rent} session={session} dispatch={dispatch} importClient={importClient} listingClient={listingClient} onOpen={open} overviewRef={overview} controls={controls} onControls={controls => setScenarioDraft({ key: objectKey, controls })} rentOverride={rentOverride} onScenarioRent={monthly => setRentDraft({ key: rentKey, monthly })} minimumYield={minimumYield} onMinimumYield={value => setMinimumDraft({ key: objectKey, value })} operatingOverride={operatingOverride} onScenarioOperating={monthly => setOperatingDraft({ key: operatingKey, monthly })} />}
   </div>
 }

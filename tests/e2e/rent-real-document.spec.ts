@@ -255,6 +255,7 @@ test('ekte Nordvik: alle 170 sider, kildebelagt 59→60-leieestimat og ubekrefte
   await page.screenshot({ path: info.outputPath('nordvik-desktop.png'), fullPage: true })
   // Begge registreringsmåter skal ha forrang foran den automatiske, fortsatt synlige leien.
   await page.getByTestId('open-financial-basis').click()
+  await page.getByRole('group', { name: 'Leieinntekt', exact: true }).getByText('Kilde, periode og år', { exact: true }).click()
   await page.locator('#value-L').fill('240000')
   await page.locator('#period-L').selectOption('year')
   await page.locator('#year-L').fill(expected.year)
@@ -267,6 +268,7 @@ test('ekte Nordvik: alle 170 sider, kildebelagt 59→60-leieestimat og ubekrefte
   await expect(panel).toContainText('erstatter ikke registrert leie')
   await expect(panel.getByTestId('rent-monthly')).toHaveText(`${displayedAmount(expected.monthly)} kr`)
   await page.getByTestId('open-financial-basis').click()
+  await page.getByRole('group', { name: 'Leieinntekt', exact: true }).getByText('Kilde, periode og år', { exact: true }).click()
   await page.locator('#value-L').fill('21000')
   await page.locator('#period-L').selectOption('month')
   await page.locator('#source-kind-L').selectOption('source')

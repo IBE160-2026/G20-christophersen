@@ -249,7 +249,7 @@ test('code-first: ukjent PDF gir lokal økonomi, synlig rest/kostnad og uoversty
   await info.attach('code-first-generic-blocked',{body:await page.screenshot({path:info.outputPath('code-first-generic-blocked.png'),fullPage:true}),contentType:'image/png'})
 })
 
-test('hoveddemoen på 100 sider bruker lokal SSB-leie, viser kildefunn og kan avstemme fellesgjeld', async ({ page, baseURL }, info) => {
+test('hoveddemoen på 100 sider viser boligfoto, økonomi og risikofunn rett etter import', async ({ page, baseURL }, info) => {
   const posts: string[] = []
   const external: string[] = []
   page.on('request', request => {
@@ -279,6 +279,8 @@ test('hoveddemoen på 100 sider bruker lokal SSB-leie, viser kildefunn og kan av
     expect(field).toMatchObject({ status: 'available', amount })
     expect(field?.sources.map(source => source.pdfPage)).toContain(sourcePage)
   }
+  expect(outcome.economy.fields.find(field => field.id === 'commonCosts')).toMatchObject({ includedIn: '', debtPart: '1440' })
+  expect(outcome.economy.fields.find(field => field.id === 'sharedDebtPayment')).toMatchObject({ includedIn: 'commonCosts', debtPart: '1440' })
   expect(outcome.sections.map(({ startPage, endPage }) => [startPage, endPage])).toEqual([[25, 66]])
   expect(outcome.coverage.technical.status).toBe('incomplete')
   expect(outcome.coverage.technical.unreadPages).toEqual(expect.arrayContaining([99, 100]))
@@ -303,7 +305,13 @@ test('hoveddemoen på 100 sider bruker lokal SSB-leie, viser kildefunn og kan av
   await expect(page.locator('#scenario-rent-monthly')).toHaveValue('18300')
   await expect(page.getByTestId('rent-published-monthly')).toContainText('20 382')
   await expect(page.getByTestId('scenario-gross')).toContainText('5,79')
+  await expect(page.getByRole('img', { name: /Boligfoto fra forsiden av rognlysvingen-24b.pdf/ })).toBeVisible()
+  await expect(page.getByText('Kjente årlige kostnader', { exact: true }).locator('..')).toContainText('48 000 kr')
+  await expect(page.getByTestId('scenario-net')).toContainText('4,53')
+  await expect(page.getByTestId('scenario-cash')).toContainText('−3 879')
+  await expect(page.getByTestId('scenario-cash').locator('..')).toContainText('Foreløpig · kun dokumentert delsum')
   await expect(page.locator('#assessment-heading')).toHaveText('Innhent mer informasjon')
+  await info.attach('investeringsoversikt', { body: await page.screenshot({ path: info.outputPath('investeringsoversikt.png'), fullPage: true }), contentType: 'image/png' })
   await page.getByRole('button', { name: 'Se alle funn og kilder ↗' }).click()
   const condition = page.getByRole('dialog').locator('.risk-finding').filter({ hasText: 'Bad - gulv og sluk' }).filter({ hasText: 'TG3' }).first()
   await condition.locator('summary').click()
@@ -311,24 +319,15 @@ test('hoveddemoen på 100 sider bruker lokal SSB-leie, viser kildefunn og kan av
     .getByRole('button', { name: /Se originalkilde/ }).click()
   await expect(page.locator('[data-pdf-page="36"]')).toBeVisible()
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Kontroller grunnlaget for screening ↗' }).click()
-  await page.getByText('Økonomikilder fra salgsoppgaven', { exact: true }).click()
-  for (const [id, parent, label] of [['commonCosts', '', 'Felleskostnader'], ['sharedDebtPayment', 'commonCosts', 'Betaling av fellesgjeld']]) {
-    const field = page.locator('.listing-field').filter({ has: page.locator('#import-debt-' + id) })
-    await field.locator('summary').click()
-    await field.locator('#import-included-' + id).selectOption(parent)
-    await field.locator('#import-debt-' + id).fill('1440')
-    await field.locator('#import-note-' + id).fill('Avstemt mot fysisk side 12.')
-    await field.getByRole('checkbox', { name: new RegExp(label, 'i') }).check()
-  }
-  await backToOverview(page)
+  await page.locator('#scenario-equity').fill('1900000')
+  await page.locator('#scenario-rate').fill('5')
+  await page.locator('#scenario-years').fill('25')
+  await expect(page.getByTestId('scenario-cash')).toContainText('3 147')
+  await expect(page.getByTestId('scenario-net')).toContainText('4,53')
   await page.getByRole('button', { name: 'Juster leie og drift ↗' }).click()
   await page.getByLabel('Samlet eierbetalt drift per år (kr)', { exact: true }).fill('57600')
   await page.getByLabel('År for forutsetningene').fill('2025')
   await page.getByRole('button', { name: 'Bruk som ubekreftede forutsetninger' }).click()
-  await page.locator('#scenario-equity').fill('1900000')
-  await page.locator('#scenario-rate').fill('5')
-  await page.locator('#scenario-years').fill('25')
   await expect(page.getByTestId('scenario-net')).toContainText('4,27')
   await expect(page.getByTestId('scenario-cash')).toContainText('2 347')
   await page.locator('#scenario-rate').fill('12')

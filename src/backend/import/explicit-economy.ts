@@ -13,6 +13,8 @@ const validDate = (value: string) => {
 /** Narrow, source-bound prose grammar. No absence-to-zero inference. */
 export function enrichExplicitEconomy(basis: ImportBasis, fields: EconomyField[], source: (page: number, start: number, end: number) => PdfSource) {
   const debt = fields.find(field => field.id === 'sharedDebt')!, common = fields.find(field => field.id === 'commonCosts')!
+  const payment = fields.find(field => field.id === 'sharedDebtPayment')!
+  const includedPayment: PdfSource[] = [], disputedPayment: PdfSource[] = []
   const zero: PdfSource[] = [], corroboration: PdfSource[] = [], adverse: PdfSource[] = []
   const compositions: { sources: PdfSource[]; amounts: string[] }[] = []
   const municipal = fields.find(field => field.id === 'municipalFees')!, tax = fields.find(field => field.id === 'propertyTax')!
@@ -111,6 +113,16 @@ export function enrichExplicitEconomy(basis: ImportBasis, fields: EconomyField[]
       const evidence = source(page.pdfPage, match.index, match.index + match[0].length)
       common.sources.push(evidence)
     }
+    for (const match of page.text.matchAll(/^[ \t]*(?:(?:Betalingen på|Renter og avdrag på) fellesgjelden|Betaling av fellesgjeld)\s{1,12}(?:inngår i|er inkludert i)\s{1,12}(?:de oppgitte\s{1,12})?felles(?:kostnadene|utgiftene)\.(?=\s|$)/gim)) {
+      const start = match.index + match[0].length - match[0].trimStart().length
+      includedPayment.push(source(page.pdfPage, start, match.index + match[0].length))
+    }
+    for (const match of page.text.matchAll(/[^.!?\n]{1,240}/g)) {
+      if (/felles(?:kostnad|utgift)/i.test(match[0]) && /felles(?:gjeld|lån)|renter og avdrag/i.test(match[0])
+        && /\b(?:ikke|uten|utenom|eksklud\w*|ukjent|uavklart|usikker\w*|separat|i tillegg)\b/i.test(match[0])) {
+        disputedPayment.push(source(page.pdfPage, match.index, match.index + match[0].length))
+      }
+    }
     for (const match of page.text.matchAll(/(?:Det er målere[\s\S]{0,300}?avregnes[\s\S]{0,100}?31\.12\.|[^\n]{0,100}(?:gjeldsandel|rentedel)[^\n]{0,100})/gi)) {
       common.sources.push(source(page.pdfPage, match.index, match.index + match[0].length))
       if (/gjeldsandel|rentedel/i.test(match[0])) common.status = 'conflict'
@@ -189,6 +201,22 @@ export function enrichExplicitEconomy(basis: ImportBasis, fields: EconomyField[]
       for (const [index, label] of ['Felleskostnader – grunndel', 'Internett', 'A-konto fyring'].entries()) fields.push({ ...common, id: ['commonCostsBase', 'commonCostsInternet', 'commonCostsHeating'][index]!, label, category: 'informational', amount: compositions[0]!.amounts[index]!, includedIn: 'commonCosts', sources: compositions.flatMap(item => item.sources), alternatives: [], originalText: compositions[0]!.sources[0]!.quote })
       if (common.status === 'available' && common.period === 'month' && debt.status === 'available' && debt.amount === '0') { common.includedIn = ''; common.debtPart = '0' }
     }
+  }
+  // Both sourced amounts and the explicit inclusion must describe the same statement.
+  // This gives a documented subtotal only. Remaining operating costs still need review.
+  const paymentLinks = includedPayment.filter(link => [common, payment].every(field => field.sources.some(item =>
+    item.pdfPage === link.pdfPage && item.quote === field.originalText && item.end <= link.start && link.start - item.end <= 300)))
+  if (paymentLinks.length && disputedPayment.length) {
+    common.sources.push(...paymentLinks, ...disputedPayment)
+    common.status = 'conflict'
+  } else if (paymentLinks.length && [debt, common, payment].every(field => field.status === 'available' && field.amount !== null)
+    && new Decimal(debt.amount!).gt('0') && common.year !== null && common.year === payment.year
+    && common.period === payment.period && ['month', 'year'].includes(common.period)
+    && new Decimal(payment.amount!).gt('0') && new Decimal(payment.amount!).lt(common.amount!)) {
+    Object.assign(common, { includedIn: '', debtPart: payment.amount })
+    Object.assign(payment, { includedIn: 'commonCosts', debtPart: payment.amount })
+    common.sources.push(...paymentLinks)
+    payment.sources.push(...paymentLinks)
   }
   for (const field of fields) if (field.status === 'conflict' && field.alternatives.length === 0 && field.sources.length) field.alternatives.push({ amount: null, source: field.sources.at(-1)! })
   for (const field of fields) field.sources = field.sources.filter((item, index, items) => items.findIndex(other => other.pdfPage === item.pdfPage && other.start === item.start && other.end === item.end) === index).slice(0, 12)

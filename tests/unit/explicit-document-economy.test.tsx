@@ -14,6 +14,37 @@ import { DocumentEconomy } from '../../src/frontend/investment/DocumentEconomy.t
 const debt = 'Ingen lån registrert for sameiet.\nSeksjonen har ingen gjeld per. 26.10.2026'
 const costs = 'Felleskostnader\nKr 3 660,- pr. mnd.\nInkluderer: Felleskostnader: 2 704,-\nInternett: 159,-\nA-konto fyring: 797,-\nFelleskostnadene inkluderer kommunale avgifter, drift og\nvedlikehold, felles bygningsforsikring, strøm til\nfellesarealer, forretningsfører- og styrehonorar.'
 const texts = ['Prisantydning: 8 600 000 kr', costs, debt]
+
+const paymentLedger = 'Felleskostnader: 5 440 kr per måned i 2025\nBetaling av fellesgjeld: 1 440 kr per måned i 2025\nBetalingen på fellesgjelden inngår i de oppgitte felleskostnadene.'
+const borettslagPrices = 'Prisantydning: 3 550 000 kr\nFellesgjeld: 240 000 kr'
+it('avstemmer eksplisitt fellesgjeldsbetaling på samme side og trekker beløpet fra driften én gang', async () => {
+  const outcome = await createCodeFirstImport(codeFirstBasis([borettslagPrices, paymentLedger]))
+  const common = outcome.economy.fields.find(field => field.id === 'commonCosts')!
+  const payment = outcome.economy.fields.find(field => field.id === 'sharedDebtPayment')!
+  expect(common).toMatchObject({ includedIn: '', debtPart: '1440' })
+  expect(payment).toMatchObject({ includedIn: 'commonCosts', debtPart: '1440' })
+  for (const field of [common, payment]) {
+    expect(field.sources).toContainEqual(expect.objectContaining({ pdfPage: 2, quote: paymentLedger.split('\n')[2] }))
+  }
+  expect(economySuggestions(importEconomyDraft(outcome), { requireReview: false })).toMatchObject({
+    preliminaryOperatingSubtotal: '48000', preliminaryCostYear: '2025', sharedAnnualPayment: '17280', D: null,
+  })
+})
+it.each([
+  [paymentLedger.replace('inngår i', 'inngår ikke i')],
+  [paymentLedger.replace('i 2025\nBetalingen', 'i 2026\nBetalingen')],
+  [paymentLedger.replace('1 440 kr', '6 000 kr')],
+  [paymentLedger.replace('1 440 kr per måned', '1 440 kr per år')],
+  paymentLedger.split('\n').map(line => line.trim()),
+  [paymentLedger, 'Felleskostnadene inkluderer ikke renter og avdrag på fellesgjelden.'],
+  [paymentLedger, 'Betaling av fellesgjeld: 1 500 kr per måned i 2025'],
+].map(pages => [pages]))('beholder driften og gjeldsbetalingen ukjent ved uavklart eller motstridende grunnlag', async pages => {
+  const outcome = await createCodeFirstImport(codeFirstBasis([borettslagPrices, ...pages]))
+  expect(economySuggestions(importEconomyDraft(outcome), { requireReview: false })).toMatchObject({
+    preliminaryOperatingSubtotal: null, sharedAnnualPayment: null, D: null,
+  })
+})
+
 it('knytter dokumentert datert null og eksakt kostnadssammensetning til originale UTF16-spenn', async () => {
   const outcome = await createCodeFirstImport(codeFirstBasis(texts))
   const suggested = economySuggestions(importEconomyDraft(outcome), { requireReview: false })

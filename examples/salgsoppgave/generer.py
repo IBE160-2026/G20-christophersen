@@ -89,10 +89,12 @@ class Prospectus:
         self.canvas.showPage()
         self.y = HEIGHT - 60
 
-    def photo(self, index, height, *, low_detail=False):
+    def photo(self, index, height, *, low_detail=False, detail=None):
         w, h = self.sheet.size
         col, row = index % 3, index // 3
         crop = self.sheet.crop((col*w//3, row*h//2, (col+1)*w//3, (row+1)*h//2))
+        if detail is not None:
+            crop = crop.crop(tuple(round(fraction * crop.size[axis % 2]) for axis, fraction in enumerate(detail)))
         crop = ImageOps.fit(crop, (int(CONTENT), int(height)))
         if low_detail:
             crop.thumbnail((112, 83))
@@ -152,9 +154,10 @@ class Prospectus:
 
     def brochure(self):
         self.start("Fiktiv salgsoppgave / Østensjø, Oslo", "Rognlysvingen 24B")
-        self.photo(0, 380)
-        self.text("Gjennomgående 3-roms med overdekket balkong", REPORT_TITLE)
-        self.text("Fiktiv bolig og fiktive salgsdokumenter. Fotografiene er KI-genererte illustrasjoner av et tenkt bygg og interiør. Dokumentet er laget for å prøve PAA.", SMALL)
+        self.line("3 rom  /  70 m² BRA-i  /  Borettslag", 13, True, space=25)
+        self.text("Andre etasje med overdekket balkong. KI-generert foto.", SMALL)
+        self.y = 624
+        self.photo(0, 540)
         self.finish()
 
         self.start("Salgsprospekt", "Innhold")
@@ -167,7 +170,7 @@ class Prospectus:
             ("Registreringer fra vedlikehold", "87-98"),
             ("Fotoarkiv med lav oppløsning", "99-100"),
         ], value_title="Fysisk PDF-side")
-        self.text("Rapporten har en egen trykt nummerering fra 1 til 42. Andre deler følger PDF-siden. Vedleggene er illustrasjoner av vanlige dokumenter i en salgsmappe.", SMALL)
+        self.text("Bolig, salgsdokumenter og befaring er fiktive. Fotografiene er KI-genererte illustrasjoner. Rapporten har egen trykt nummerering fra 1 til 42. Andre deler følger PDF-siden.", SMALL)
         self.finish()
 
         self.start("Boligopplysninger", "Nøkkeltall")
@@ -188,7 +191,7 @@ class Prospectus:
             self.start(series, title)
             if number in photos:
                 idx, caption = photos[number]
-                self.photo(idx, 297)
+                self.photo(idx, 345)
                 self.text(caption + " / Fiktiv fotoillustrasjon", SMALL)
             for paragraph in paragraphs:
                 self.text(paragraph)
@@ -314,9 +317,9 @@ class Prospectus:
             self.text(followup)
             self.text("Registreringen er en driftsopplysning fra det fiktive styrearkivet. Den må leses sammen med befaringen når den gjelder samme bygningsdel.", SMALL)
             self.finish()
-        for index, place in [(4, "Ved sluket"), (5, "Fra felles loft")]:
+        for index, place, detail in [(4, "Fra balkongen", None), (3, "Ved sluket", (.39, .75, .72, 1))]:
             self.start("Illustrasjonsvedlegg / lav oppløsning", place)
-            self.photo(index, 356, low_detail=True)
+            self.photo(index, 356, low_detail=True, detail=detail)
             self.text("Fiktiv fotokopi med bevisst lav oppløsning. Detaljer og materialoverganger kan være vanskelige å skille.", TECH)
             self.text("Se rapportens tekst og målenotater for beskrivelsen av forholdet.", SMALL)
             self.finish()

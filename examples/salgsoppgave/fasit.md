@@ -43,15 +43,13 @@ Fotoillustrasjonene har ingen TG-er som trenger å leses fra bildet. To bilder i
 
 ## Beregningsprøve
 
-Ved import leser PAA både felleskostnadene og betalingen på fellesgjelden. Forholdet mellom postene må avstemmes før samlet kontantstrøm vises.
+På forsiden vises foto fra fysisk side **1**, statistisk leie **18 300 kr/mnd**, **48 000 kr** i kjente årlige kostnader og **4,53 %** foreløpig avkastning etter drift. PAA bruker den uttrykkelige setningen på fysisk side **12** som dokumenterer at lånebetalingen på **1 440 kr/mnd** inngår i felleskostnadene på **5 440 kr/mnd**. Driftsdelsummen er **(5 440 − 1 440) × 12 = 48 000 kr/år**. PAA fører felleslånet under finansiering én gang.
 
-1. Åpne **Kontroller grunnlaget for screening** på forsiden. Fold ut **Økonomikilder fra salgsoppgaven** under **Økonomi**. Sammenlign postene med fysisk side 12.
-2. Under **Felleskostnader**, velg **Separat post**, oppgi **1 440** som gjeldsdel, skriv «Avstemt mot fysisk side 12» som begrunnelse og huk av at du har kontrollert posten.
-3. Under **Betaling av fellesgjeld**, velg **Inkludert i Felleskostnader**, oppgi **1 440** som gjeldsdel, skriv samme begrunnelse og huk av. Gå tilbake til investeringsoversikten.
-4. Behold SSB-leien på **219 600 kr/år**. Velg **Juster leie og drift**, oppgi samlet drift på **57 600 kr/år** og år **2025**, og bruk det som ubekreftet forutsetning. Sett egenkapital **1 900 000 kr**, rente **5 %** og nedbetalingstid **25 år**.
-5. Kontroller **4,27 % avkastning etter drift** og **2 346,80 kr/mnd** i kontantstrøm før skatt (vises som **2 347 kr**). Øk renten til **12 %**. Kontantstrømmen blir **−5 439,74 kr/mnd**, mens avkastningen etter drift er uendret. Den foreløpige anbefalingen er fortsatt **Innhent mer informasjon** på grunn av rapportmanglene og uavklart TG3.
+1. Med standardscenarioet **80 % samlet belåning, 6 % rente, 30 år** er egenkapitalen **769 540 kr** og privatlånet **2 792 000 kr**. Kontantstrømmen er **−3 879,45 kr/mnd**, vist som **−3 879 kr**.
+2. I investeringsoversikten, sett egenkapital **1 900 000 kr**, rente **5 %** og nedbetalingstid **25 år**. Med samme dokumenterte driftsdelsum blir foreløpig kontantstrøm **3 146,80 kr/mnd**, vist som **3 147 kr**, og avkastningen etter drift holder seg på **4,53 %**.
+3. Åpne **Juster leie og drift** for å prøve et eget anslag. Behold årsleien **219 600 kr**, skriv **57 600 kr/år** i samlet drift og år **2025**, og bruk tallene som ubekreftede forutsetninger. Kontantstrømmen blir **2 346,80 kr/mnd** og avkastningen **4,27 %**. Ved **12 %** rente blir kontantstrømmen **−5 439,74 kr/mnd**. Førstevurderingen er fortsatt **Innhent mer informasjon** på grunn av uavklart TG3 og ufullstendig rapportdekning.
 
-Årsleie minus drift gir **162 000 kr/år** før finansiering. Det private lånet er **1 661 540 kr**. Ved 5 % betales **9 713,20 kr/mnd** på privatlånet, pluss **1 440 kr/mnd** på felleslånet. Regnestykket bruker øreavrundet månedsbetaling.
+Kjente årskostnader er en delsum. Kjøper må fortsatt vurdere øvrig drift, ledighet og vedlikehold. Den automatiske beregningen er et scenario før skatt.
 
 ## Hva den lokale prøven viste
 

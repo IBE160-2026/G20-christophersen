@@ -7,6 +7,12 @@ eksplisitt lukking regnes som åpne. Lukking krever dato, relevant commit og
 dokumentert løsning med godkjent relevant test/review; story-status alene
 er ikke lukkebevis. Historikk og lukkede punkter skal ikke slettes.
 
+## Sensordemo 2026-12-15
+
+**PAA-SO2: Fortsatt åpen.** Rognlysvingen avdekker fortsatt en bredere utleietittel enn kilden tilsier og et mulig servituttsignal for ordinær bruksrett. Teknisk rapportdekning er fortsatt ufullstendig ved ordinær lokal import. Den bytebundne, fiktive Fjordgløttvegen-prøven gir ingen generell rapportgaranti. [Review og kildeprøve](../process/arbeidsokter/2026-12-15-sensordemo.md#uavhengig-bmad-review)
+
+**Eldre nettleser- og komponenttester: Åpen.** Fokus- og kostnadsfeltprøver i økonomiskjemaet og en forventning til resultatetiketten feiler også på innleveringsgrunnlaget `bb3c08a`. [Regresjonsbevis](../process/arbeidsokter/2026-12-15-sensordemo.md#regresjon-og-leveringsstatus)
+
 ## Sluttkontroll 2026-12-10
 
 [Sluttkontrollen 10. desember](../process/arbeidsokter/2026-12-10-endelig-leveransekontroll.md#fem-nye-meglerdokumenter) gir nytt bevis for PAA-SO2. Fem ekte salgsoppgaver ga deluttrekk og ufullstendig teknisk dekning. Ingen kjent TG2/TG3 ble gjengitt med grad i grunnprofilen. PAA-SO2 og R4-S6 står åpne.

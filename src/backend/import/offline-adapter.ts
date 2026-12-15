@@ -4,12 +4,50 @@ import { DocumentImportSchema, IMPORT_VERSION, IMPORT_EXTRACTION_VERSION, IMPORT
 import type { DocumentImport, EconomyField, ImportRole, PdfSource } from '../../contracts/document-import.ts'
 import { ImportFailure } from '../documents/extract-import.ts'
 import { analyzePropertyRisk } from './property-risk.ts'
+import { createLocalPlan } from './local-plan.ts'
 
 type Basis = { hash: string; name: string; role: ImportRole; requestId: string; pages: DocumentImport['pages']; attachments: DocumentImport['attachments']; parentHash: string | null; attachmentId: string | null }
 const versions = { contractVersion: IMPORT_VERSION, extractionVersion: IMPORT_EXTRACTION_VERSION, promptVersion: IMPORT_PROMPT_VERSION, model: IMPORT_MODEL, mode: 'demo' as const }
+// Byte identity binds the reviewed six-page report in the public sensor example.
+const fjordglottHash = '01a0dd7cb2a46c3c345dff9d7e6edaf1a34a1c711f2e1debe2d1a4705c6ba0f2'
+
+function fjordglottImport(basis: Basis): DocumentImport {
+  const plan = createLocalPlan(basis)
+  const [section] = plan.sections
+  const [identity] = plan.propertyIdentity
+  if (basis.pages.length !== 12 || basis.attachments.length || plan.sections.length !== 1 || section?.certainty !== 'certain'
+    || section.startPage !== 6 || section.endPage !== 11 || !identity || !basis.pages[5]?.text.includes(identity.source.quote.trim())
+    || plan.manifest.residual.length || plan.manifest.candidates.length !== 2 || plan.findings.length !== 2
+    || plan.manifest.candidates.some(candidate => candidate.disposition !== 'finding')
+    || basis.pages.some(page => page.status !== 'readable' || page.rasterUnprocessed)) {
+    throw new ImportFailure('unsupported-synthetic')
+  }
+  const { hash, name, requestId, role, parentHash, attachmentId, pages, attachments } = basis
+  const request = createCombinedRequest({ role, hash, name, sections: plan.sections, pages, attachments })
+  const findings = plan.findings.map(finding => ({ ...finding, sources: finding.sources.map(source => ({
+    ...source, printedPage: String(source.pdfPage - section.startPage + 1),
+  })) }))
+  const outcome = DocumentImportSchema.parse({ ...versions, requestId, reportHash: hash, documentName: name, role,
+    pageCount: pages.length, inputDigest: combinedInputDigest(request), status: 'imported',
+    documents: [{ hash, name, role, pageCount: pages.length, parentHash, attachmentId }],
+    pages, attachments, propertyIdentity: plan.propertyIdentity, sections: plan.sections,
+    coverage: {
+      economy: { status: 'incomplete', reasons: ['Samlet eierbetalt drift, forventet leie og avkastningskrav må vurderes av brukeren.'], omittedPages: [], unreadPages: [], unprocessedAttachments: [] },
+      technical: { status: 'complete', reasons: ['Rapportområdet er kontrollert på forhånd for denne versjonerte, fiktive eksempel-PDF-en.'],
+        omittedPages: pages.filter(page => page.pdfPage < section.startPage || page.pdfPage > section.endPage).map(page => page.pdfPage),
+        unreadPages: [], unprocessedAttachments: [] },
+    },
+    economy: { status: 'partial', ownership: plan.ownership, ownershipSources: plan.ownershipSources, fields: plan.fields },
+    technical: { status: 'complete', findings, uncertainties: [], limitations: [] },
+    propertyRisk: analyzePropertyRisk(basis),
+  })
+  checkCombinedResponse('completed', Buffer.byteLength(JSON.stringify(outcome)))
+  return outcome
+}
 
 /** Eksplisitt syntetisk registry. Ingen kundedokumenttolkning, modellklient, nett eller fallback. */
 export async function createOfflineImport(basis: Basis): Promise<DocumentImport> {
+  if (basis.role === 'prospectus' && basis.hash === fjordglottHash) return fjordglottImport(basis)
   const hashes: Record<string, string> = {}
   for (const file of ['sha256.json', 'extended-sha256.json']) Object.assign(hashes, JSON.parse(await readFile(new URL(`../../../tests/fixtures/sales-prospectus/${file}`, import.meta.url), 'utf8')))
   const fixture = Object.entries(hashes).find(([, hash]) => hash === basis.hash)?.[0]

@@ -1,8 +1,8 @@
-# Fiktiv salgsoppgave til PAA
+# To fiktive salgsoppgaver for PAA
 
-- [Salgsoppgave, 100 sider](rognlysvingen-24b.pdf)
-- [Forhåndsfasit, nettleserprøve og beregningsoppskrift](fasit.md)
+- [Fjordgløttvegen 14](fjordglottvegen-14.pdf) er en konsentrert salgsoppgave for en eierseksjon. Den har kjøps- og driftsøkonomi, gjengitt leieavtale, vedtektsopplysninger og en seks siders integrert tilstandsrapport. PAA bruker den versjonerte PDF-en med manuelt gjennomgått rapportområde i den lokale kontrollprøven.
+- [Rognlysvingen 24B](rognlysvingen-24b.pdf) er en 100-siders salgsoppgave for et borettslag. Den har en 42-siders integrert tilstandsrapport, regnskapsvedlegg og KI-genererte fotoillustrasjoner. To fotoillustrasjoner på fysiske sider 99–100 er gjengitt i lav oppløsning. PAA viser ufullstendig dekning selv om alle graderte rapportfunn er med. Regnskapshistorikken gjelder hele det fiktive borettslaget.
 
-PDF-en deles i 24 sider med salgsopplysninger, en 42-siders tilstandsrapport og 34 sider med vedlegg. Rapporten har 20 bygningsdeler med egne beskrivelser, observasjoner, konsekvenser, tiltak og kontrollnotater. Historiske regnskapstall i vedleggene gjelder hele det fiktive borettslaget. Fotofeltene er laget fra en KI-generert kontaktkopi. Sidene 99–100 er gjengitt i lav oppløsning. Tekst, målinger og foto beskriver ingen virkelig adresse eller befaring.
+Filer, befaringer, registreringer og leieavtaler er laget for kursdemoen. [Sensoroppskriften](../../README.md#sensorprøve-med-to-salgsoppgaver) bruker de ferdige PDF-ene direkte. [Fasiten](fasit.md) oppgir formler, beløp, fysiske PDF-sider og forventede anbefalinger.
 
-Den ferdige PDF-en kan brukes direkte. For å bygge den på nytt kan du installere Python-pakkene ReportLab og Pillow og kjøre `python3 examples/salgsoppgave/generer.py` fra reporoten. Generatoren bruker de seks tekstfilene og bildearket i denne mappen.
+PDF-ene er versjonerte leveransefiler. Ved vedlikehold kan de bygges med Python 3, ReportLab 4.4.4 og Pillow 13.0.0. Kjør `python3 examples/salgsoppgave/generer.py` og `python3 examples/salgsoppgave/generer-fjordglott.py` fra reporoten. Hvis Fjordgløttvegens bytes endres, gjennomgå rapportens dekning og kilder på nytt før SHA-256 i den [syntetiske offline-adapteren](../../src/backend/import/offline-adapter.ts) oppdateres. Innhold med annen hash går gjennom ordinær lokal import.

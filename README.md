@@ -23,22 +23,29 @@ node --version
 npm --version
 npm ci
 npm run build
-ANALYSIS_MODE=demo npm run demo
+ANALYSIS_MODE=demo OPENAI_API_KEY= npm run demo
 ```
 
 Versjonskommandoene skal vise `v24.21.0` og `11.19.0`. Åpne **http://127.0.0.1:3000**. Du skal se investeringsoversikten med **Last opp salgsoppgave** og ukjente verdier. Stopp serveren med **Ctrl+C**. Installasjon trenger nett til npm-registeret; den lokale demonstrasjonen trenger ikke eksternt nett. Kommandoene over bruker en macOS-/Linux-terminal. Windows er ikke verifisert; bruk eventuelt et tilsvarende POSIX-miljø.
 
 Port 3000 må være ledig. `PAA_PORT=3001 ANALYSIS_MODE=demo npm run demo` bruker en annen port. Ved «Bygget app mangler»: kjør `npm run build`. Etter kodeoppdatering: stopp serveren, bygg på nytt og start igjen; en gammel backend oppdateres ikke ved sidelasting. npm kan varsle om det valgfrie macOS-scriptet til `fsevents`; dette hindret ikke verifisert installasjon/build. Vites chunkvarsel er dokumentert i testbeviset.
 
-## Demonstrer med Rognlysvingen 24B
+## Sensorprøve med to salgsoppgaver
 
-Last opp **[Rognlysvingen 24B (PDF, 100 sider)](examples/salgsoppgave/rognlysvingen-24b.pdf)** via **Last opp salgsoppgave**. Det er en fiktiv leilighet i Oslo med integrert tilstandsrapport, vedtekter, økonomioppstillinger og bilder. [Fasit og framgangsmåte](examples/salgsoppgave/fasit.md) har fysiske sidetall og forventede resultater.
+Start demoen som beskrevet over. Velg **Last opp salgsoppgave** og vent på **Dokumentuttrekk klart** etter hver opplasting. For å sjekke et funn, velg **Se alle funn og kilder**, utvid funnet og velg **Se originalkilde**. Lukk med Esc.
 
-1. **Se førstevurderingen.** PAA viser **Innhent mer informasjon**. Badets uavklarte TG3 og ufullstendig dokumentdekning er synlig. Under **Teknisk tilstand** finner du **1 TG3 og 8 TG2**. Åpne originalkilden for **Bad - gulv og sluk** på fysisk side **36**. Under **Juridiske forhold** kan du kontrollere utleiebegrensningen og godkjent bruk på fysisk side **15**.
-2. **Sjekk bilde, økonomi og leie.** På forsiden i PAA vises PDF-ens boligfoto og statistisk leie fra SSB på **18 300 kr/mnd**. Bruttoyield er **5,79 %**. Med **48 000 kr** i dokumentert årsdrift vises foreløpig avkastning etter drift på **4,53 %** og foreløpig kontantstrøm på **−3 879 kr/mnd** med standardfinansieringen. Hybel/Menon-referansen vises separat.
-3. **Prøv finansieringen** direkte i oversikten. Kontantstrømmen endres når du justerer egenkapital, rente og løpetid. Se [fasiten](examples/salgsoppgave/fasit.md#beregningsprøve) for kildegrunnlag og en prøve med egen totaldrift.
+### Fjordgløttvegen – Gå videre og Forkast
 
-[Den korte kontrollprøven med mixed-12.pdf](.docs/process/leveranse-2026-11-06/demonstrasjon.md) viser alle tre kontrollerte anbefalingene. Bruk den når formålet er å teste terskler og den fullstendige kontrollflyten. Sideoppdatering eller lukking avslutter den aktive økten.
+1. Last opp [fjordglottvegen-14.pdf](examples/salgsoppgave/fjordglottvegen-14.pdf). Åpne **Juster leie og drift**. Skriv **186 000** i **Forventet leie per år (kr)**, **36 000** i **Samlet eierbetalt drift per år (kr)** og **2026** i **År for forutsetningene**. Velg **Bruk som ubekreftede forutsetninger**. Sett egenkapital **1 000 000 kr**, rente **5,5 %**, nedbetalingstid **25 år** og minste avkastning etter drift **6 %**. Førstevurderingen blir **Gå videre** med **7,59 %** bruttoyield, **6,12 %** etter drift og **3 213 kr/mnd** i kontantstrøm før skatt.
+2. Øk minste avkastning til **7 %**. Førstevurderingen blir **Forkast** fordi 6,12 % er under kravet. Sett kravet tilbake til **6 %** og prøv **12 %** rente. Nå gir negativ kontantstrøm på **−3 428 kr/mnd** anbefalingen **Forkast**. Avkastningen etter drift er fortsatt **6,12 %**.
+3. Kontroller korttidsgrensen på **60 døgn per år** på fysisk side **5**. Scenarioet bruker langtidsleien fra samme side.
+4. Sett renten tilbake til **5,5 %** og vent på **3 213 kr/mnd**. Åpne **Kontroller grunnlaget for screening**. Velg **Kopier tall fra investeringsoversikten**, sjekk tallene og velg **Bekreft tallgrunnlaget**. Sjekk at rapporten gjelder riktig bolig, og at alle sider og tilstandsgrader er med på fysiske PDF-sider **6–11**. Kryss av for begge kontrollene. Åpne og bekreft de to TG2-funnene på side **9 og 10**. Velg **Bekreft gjeldende liste** og **Beregn og vis resultat**. Kontrollert vurdering blir **Gå videre**. Med **Endre tallgrunnlag** kan du sette minste avkastning til **7 %**, bekrefte økonomien igjen og beregne **Forkast**.
+
+### Rognlysvingen – Innhent mer informasjon
+
+Last siden på nytt og last opp [rognlysvingen-24b.pdf](examples/salgsoppgave/rognlysvingen-24b.pdf). Førstevurderingen blir **Innhent mer informasjon** på grunn av uavklart TG3 og ufullstendig rapportdekning. Åpne **Se alle funn og kilder**. Kontroller **1 TG3 og 8 TG2**, badets kostnadsanslag på **180 000–280 000 kr inkl. mva.** på fysisk side **36**, trykt side **12**, og krav om styregodkjenning ved planlagt helårsutleie samt kjellerbodens godkjente bruk på side **15**.
+
+Fjordgløttvegens versjonerte, manuelt gjennomgåtte rapport gir komplett dekning i offline-kontrollen. Rognlysvingen bruker ordinær lokal tolkning med synlige begrensninger. [Fasiten](examples/salgsoppgave/fasit.md) viser fysiske sidetall, låneberegninger og en egen finansieringsprøve med fellesgjeld. [Sluttkontroll og BMAD-review](.docs/process/arbeidsokter/2026-12-15-sensordemo.md) dokumenterer gjennomkjøringen.
 
 ## Hva tallene og analysen betyr
 

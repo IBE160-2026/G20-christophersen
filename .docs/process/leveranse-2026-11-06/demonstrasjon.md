@@ -2,6 +2,8 @@
 
 Dato: 2026-11-06. Følg først [README](../../../README.md) for installasjon og lokal demo. Prøven trenger ingen privat PDF eller konto. Alle originaler nedenfor er fiktive testfiler laget for prosjektet, med generator og fasit i Git; ingen reelle salgsoppgaver skal legges til eller skaffes til prøven.
 
+Den oppdaterte [sensorprøven med to representative salgsoppgaver](../../../README.md#sensorprøve-med-to-salgsoppgaver) står i README. Denne siden dokumenterer regresjonsprøven med det opprinnelige, tekniske testgrunnlaget.
+
 Dette er en repeterbar oppskrift med forhåndsdefinerte forventninger. Fersk AI-assistert gjennomkjøring og begrensninger dokumenteres i [ren-klon-beviset](ren-klon.md). Oppskriften er ikke i seg selv bevis for at et menneske har fullført S6.
 
 ## Investeringsoversikt og originalkilder
@@ -47,4 +49,4 @@ De automatiserte [prospectus-import](../../../tests/e2e/prospectus-import.spec.t
 | Importer samme fil igjen, så en annen | Ingen gamle scenariojusteringer/bekreftelser/funn skal bli gjeldende for et nytt objekt. |
 | Smal visning og bare tastatur | Lesbar oversikt, tilgjengelige etiketter, Esc/fokusretur og grafer som også kan leses i tabell. |
 
-[Den opprinnelige F1–F4-fasiten](../../../tests/fixtures/property-cases/expected.json) og [fixtureopphavet](../../../tests/fixtures/property-cases/README.md) er fortsatt historisk og maskinelt kontrollgrunnlag. De fire lagrede demosvarene er fiktive, ikke ekte KI-uttrekk. Salgsoppgaveprøven over er sensors korteste vei fra dagens hovedskjerm til økonomi, originalkilder og alle anbefalingene.
+[Den opprinnelige F1–F4-fasiten](../../../tests/fixtures/property-cases/expected.json) og [fixtureopphavet](../../../tests/fixtures/property-cases/README.md) er fortsatt historisk og maskinelt kontrollgrunnlag. De fire lagrede demosvarene er fiktive, ikke ekte KI-uttrekk. Salgsoppgaveprøven over brukes fortsatt som teknisk regresjonsprøve.

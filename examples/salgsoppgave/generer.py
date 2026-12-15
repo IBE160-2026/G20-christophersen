@@ -35,14 +35,16 @@ def read_records(name):
 
 
 class Prospectus:
-    def __init__(self):
-        self.canvas = Canvas(str(OUT), pagesize=A4, invariant=1, pageCompression=1)
-        self.canvas.setTitle("Rognlysvingen 24B | Fiktiv salgsoppgave")
+    def __init__(self, output=OUT, name="Rognlysvingen 24B", assignment="RL-26118", report_pages=42):
+        self.canvas = Canvas(str(output), pagesize=A4, invariant=1, pageCompression=1)
+        self.canvas.setTitle(f"{name} | Fiktiv salgsoppgave")
         self.canvas.setAuthor("PAA / IBE160 - fiktivt sensorgrunnlag")
         self.canvas.setSubject("Fiktiv bolig, salgsdokumenter og integrert tilstandsrapport")
         self.page = 0
         self.y = HEIGHT - 60
-        self.sheet = Image.open(ROOT / "illustrasjoner.jpg").convert("RGB")
+        self.name = name
+        self.assignment = assignment
+        self.report_pages = report_pages
 
     def text(self, value, style=BODY, space=11):
         paragraph = Paragraph(escape(value), style)
@@ -81,11 +83,11 @@ class Prospectus:
         self.canvas.setFillColor(SOFT)
         self.canvas.setFont("Helvetica", 8)
         if report is None:
-            self.canvas.drawString(MARGIN, 54, "Rognlysvingen 24B / Fiktiv salgsoppgave")
+            self.canvas.drawString(MARGIN, 54, f"{self.name} / Fiktiv salgsoppgave")
             self.canvas.drawRightString(WIDTH - MARGIN, 54, f"{self.page:02}")
         else:
-            self.canvas.drawString(MARGIN, 56, "Oppdragsnr.: RL-25118")
-            self.canvas.drawString(MARGIN, 38, f"Side {report} av 42")
+            self.canvas.drawString(MARGIN, 56, f"Oppdragsnr.: {self.assignment}")
+            self.canvas.drawString(MARGIN, 38, f"Side {report} av {self.report_pages}")
         self.canvas.showPage()
         self.y = HEIGHT - 60
 
@@ -130,6 +132,7 @@ class Prospectus:
         self.text("Orienterende skisse. Balkong ligger til venstre for stuen. Kjellerboden ligger i en separat etasje.", SMALL)
 
     def ledger(self, rows, column_title="Post", value_title="Beløp"):
+        self.y -= 12
         self.canvas.setFillColor(PAPER)
         self.canvas.rect(MARGIN, self.y - 7, CONTENT, 25, stroke=0, fill=1)
         self.canvas.setFillColor(INK)
@@ -179,7 +182,7 @@ class Prospectus:
                      "Byggeår: 1967", "Prisantydning: 3 550 000 kr", "Fellesgjeld: 240 000 kr"]:
             self.line(fact, 12, False, INK, 27)
         self.rule()
-        self.text("Leiligheten ligger i andre etasje. Kjellerbod og balkong ligger utenfor det internt målte arealet. Salgseksempelet er satt opp med tall fra november 2025.", BODY)
+        self.text("Leiligheten ligger i andre etasje. Kjellerbod og balkong ligger utenfor det internt målte arealet. Salgseksempelet er satt opp med tall fra november 2026.", BODY)
         self.text("Borettslag: Rognlyst borettslag (fiktivt). Andelen har adgang fra den indre gangveien ved tunet.", SMALL)
         self.finish()
 
@@ -198,29 +201,30 @@ class Prospectus:
             if number == 9:
                 self.plan()
             elif number == 10:
-                self.ledger([("Internt bruksareal", "70 m²"), ("Bod utenfor leiligheten", "6 m²"),
-                             ("Åpent balkongareal", "7 m²")], "Areal", "Oppmålt")
+                self.ledger([("BRA-i: internt bruksareal", "70 m²"), ("BRA-e: ekstern bod", "6 m²"),
+                             ("BRA: samlet bruksareal", "76 m²"), ("TBA: åpen balkong", "7 m²")], "Areal", "Oppmålt")
             elif number == 11:
                 self.rule()
-                for item in ["Prisantydning: 3 550 000 kr", "Fellesgjeld: 240 000 kr", "Omkostninger: 11 540 kr",
-                             "Totalpris: 3 801 540 kr"]:
+                for item in ["Prisantydning: 3 550 000 kr", "Fellesgjeld: 240 000 kr", "Omkostninger: 1 090 kr",
+                             "Totalpris: 3 791 090 kr"]:
                     self.line(item, size=12, space=27)
                 self.rule()
                 self.line("Omkostninger:", bold=True)
-                for item in ["kr 1 090,- (Registrering og tinglysing)", "kr 4 450,- (Eierskifteadministrasjon)",
-                             "kr 6 000,- (Øvrig obligatorisk oppgjørsgebyr)", "kr 11 540,- (Omkostninger totalt)"]:
+                for item in ["kr 545,- (Overføring av borettslagsandel)", "kr 545,- (Tinglysing av ett pantedokument)",
+                             "kr 1 090,- (Omkostninger totalt)"]:
                     self.line(item)
             elif number == 12:
                 self.rule()
-                self.line("Felleskostnader: 5 440 kr per måned i 2025", 12, True, space=26)
-                self.line("Betaling av fellesgjeld: 1 440 kr per måned i 2025", 11.5, space=24)
+                self.line("Felleskostnader: 5 440 kr per måned i 2026", 12, True, space=26)
+                self.line("Betaling av fellesgjeld: 1 440 kr per måned i 2026", 11.5, space=24)
                 self.text("Betalingen på fellesgjelden inngår i de oppgitte felleskostnadene. Bredbånd og forvaltning betales samlet. Forbruk i leiligheten må vurderes separat.", SMALL)
             elif number == 13:
                 self.ledger([("Bad og sluk", "36"), ("Lufting i oppholdsrom", "48"),
                              ("Balkongrekkverk", "50"), ("Loftsluke", "62")], "Se rapportens detaljside", "Fysisk side")
             elif number == 19:
-                self.ledger([("Lånetype", "Felles annuitetslån"), ("Refinansiering", "Ingen vedtatt endring"),
-                             ("Beløpenes tidsgrunnlag", "Kalenderår 2025")], "Forutsetning", "Opplysning")
+                self.ledger([("Lånetype", "Felles annuitetslån"), ("Nominell rente per november 2026", "3,90 % flytende"),
+                             ("Siste planlagte termin", "Desember 2046"), ("Refinansiering", "Ingen vedtatt endring"),
+                             ("Beløpenes tidsgrunnlag", "Kalenderår 2026")], "Forutsetning", "Opplysning")
             self.finish()
         assert self.page == 24
 
@@ -228,12 +232,12 @@ class Prospectus:
         self.report_header("Rognlysvingen 24B")
         self.text("Tilstandsvurdering ved eierskifte", REPORT_TITLE)
         self.line("Adresse: Rognlysvingen 24B, 0694 Oslo")
-        self.line("Befaringsdato: 06.11.2025")
-        self.line("Rapportdato: 10.11.2025")
+        self.line("Befaringsdato: 06.11.2026")
+        self.line("Rapportdato: 10.11.2026")
         self.text("Rognlyst Takst er et fiktivt takstforetak. Vurderingene er skrevet til denne demonstrasjonen. Rapporten beskriver synlig tilstand og dokumentasjon som kunne undersøkes i det oppdiktede eksempelet.", TECH)
         self.text("Befaringen forutsetter tilgjengelige rom og enkle, ikke-destruktive undersøkelser. Skjulte lag, utilgjengelige fellesanlegg og tekniske forhold som krever fagmålinger er avgrenset i de aktuelle registreringene.", TECH)
         self.ledger([("Bygning", "Boligblokk i tegl og betong"), ("Vær ved befaring", "Overskyet, 7 °C"),
-                     ("Rapportnummer", "RL-25118"), ("Omfang", "Leilighet og tilgjengelige fellesdeler")], "Befaringsgrunnlag", "Opplysninger")
+                     ("Rapportnummer", self.assignment), ("Omfang", "Leilighet og tilgjengelige fellesdeler")], "Befaringsgrunnlag", "Opplysninger")
         self.finish(1)
 
         rows = read_records("takst.txt")
@@ -255,6 +259,9 @@ class Prospectus:
             self.text(risk, TECH, 19)
             self.line("ANBEFALT TILTAK", 9.2, True, SOFT)
             self.text(action, TECH)
+            if grade == "3":
+                self.line("SJABLONGMESSIG KOSTNADSANSLAG", 9.2, True, SOFT)
+                self.text("180 000–280 000 kr inkl. mva. for fagmessig utbedring av badet. Eventuelle følgeskader utenfor badet inngår ikke. Anslaget må avklares etter åpning.", TECH)
             self.finish(index * 2)
 
             where, setup, note, limits = check
@@ -325,6 +332,7 @@ class Prospectus:
             self.finish()
 
     def build(self):
+        self.sheet = Image.open(ROOT / "illustrasjoner.jpg").convert("RGB")
         self.brochure()
         self.technical_report()
         self.appendices()

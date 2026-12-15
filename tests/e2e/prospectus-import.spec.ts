@@ -1,10 +1,12 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { DocumentImportSchema } from '../../src/contracts/document-import.ts'
 import { RentEstimateSchema } from '../../src/contracts/rent-estimate.ts'
 import oracle from '../fixtures/sales-prospectus/extended-expected.json' with { type: 'json' }
 const fixture=(name:string)=>fileURLToPath(new URL(`../fixtures/sales-prospectus/${name}`,import.meta.url))
+const sensorExample = (name: string) => fileURLToPath(new URL(`../../examples/salgsoppgave/${name}`, import.meta.url))
 async function importProspectus(page:Page,name='mixed-12.pdf'){
   await page.goto('/'); await page.getByTestId('open-financial-basis').click()
   await expect(page.locator('#value-L')).toHaveValue('')
@@ -62,6 +64,17 @@ async function startOverviewScreening(page: Page) {
 }
 
 const backToOverview = (page: Page) => page.getByRole('button', { name: '← Tilbake til investeringsoversikten' }).click()
+
+async function openEconomySource(page: Page, field: string, originalPage: number) {
+  const economy = page.locator('.document-economy')
+  await economy.getByText('Beløp og kildegrunnlag.', { exact: true }).click()
+  const source = economy.getByText(`Kilder for ${field}`, { exact: true })
+  await source.click()
+  await source.locator('..').locator('.document-economy-source').filter({ hasText: `fysisk PDF-side ${originalPage}` })
+    .getByRole('button', { name: 'Åpne originalside ↗' }).first().click()
+  await expect(page.locator(`[data-pdf-page="${originalPage}"]`)).toBeVisible()
+  await page.keyboard.press('Escape')
+}
 for (const key of ['go', 'reject', 'missing'] as const) test(`SO-AC1/11/14/15: faktisk offline import og kontroll til ${oracle.screening[key].recommendation}`, async ({ page }, info) => {
   const calls: string[] = []
   page.on('request', request => {
@@ -249,13 +262,131 @@ test('code-first: ukjent PDF gir lokal økonomi, synlig rest/kostnad og uoversty
   await info.attach('code-first-generic-blocked',{body:await page.screenshot({path:info.outputPath('code-first-generic-blocked.png'),fullPage:true}),contentType:'image/png'})
 })
 
-test('hoveddemoen på 100 sider viser boligfoto, økonomi og risikofunn rett etter import', async ({ page, baseURL }, info) => {
+test('Fjordgløttvegen gir Gå videre og Forkast med samme leie, drift og rapportgrunnlag', async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin
+  const posts: string[] = []
+  const external: string[] = []
+  page.on('request', request => {
+    const url = new URL(request.url())
+    if (url.origin === origin && request.method() === 'POST') posts.push(url.pathname)
+  })
+  await page.route(/^https?:/, route => {
+    if (new URL(route.request().url()).origin === origin) return route.continue()
+    external.push(route.request().url())
+    return route.abort()
+  })
+  await page.goto('/')
+  const pendingImport = page.waitForResponse(response => response.url().endsWith('/api/document-import') && response.request().method() === 'POST')
+  await page.locator('#import-file-prospectus').setInputFiles(sensorExample('fjordglottvegen-14.pdf'))
+  const response = await pendingImport
+  expect(response.ok()).toBe(true)
+  const outcome = DocumentImportSchema.parse((await response.json()).outcome)
+  expect(outcome.coverage.technical.status).toBe('complete')
+  expect(outcome.sections.map(({ startPage, endPage, certainty }) => [startPage, endPage, certainty])).toEqual([[6, 11, 'certain']])
+  expect(outcome.economy.ownership).toBe('eierseksjon')
+  for (const [id, amount, sourcePage] of [
+    ['price', '2450000', 2], ['sharedDebt', '0', 4], ['documentTax', '61250', 4],
+    ['purchaseCosts', '62340', 4], ['totalPrice', '2512340', 2], ['commonCosts', '2700', 4],
+  ] as const) {
+    const field = outcome.economy.fields.find(item => item.id === id)
+    expect(field).toMatchObject({ status: 'available', amount })
+    expect(field?.sources.map(source => source.pdfPage)).toContain(sourcePage)
+  }
+  expect(outcome.technical.findings.map(({ grade, component, sources: [source] }) => [grade, component, source?.pdfPage, source?.printedPage])).toEqual([
+    ['TG2', 'Kjøkkeninnredning', 9, '4'], ['TG2', 'Vinduer i stue', 10, '5'],
+  ])
+  await expect(page.locator('#assessment-heading')).toHaveText('Innhent mer informasjon')
+  await openEconomySource(page, 'dokumentavgift', 4)
+  await page.getByRole('button', { name: 'Se alle funn og kilder ↗' }).click()
+  const rental = page.getByRole('dialog').locator('.risk-finding').filter({ hasText: 'Korttidsutleie: inntil 60 døgn' })
+  await rental.locator('summary').click()
+  await rental.getByRole('button', { name: /Se originalkilde/ }).click()
+  await expect(page.locator('[data-pdf-page="5"]')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Juster leie og drift ↗' }).click()
+  await page.getByLabel('Forventet leie per år (kr)', { exact: true }).fill('186000')
+  await page.getByLabel('Samlet eierbetalt drift per år (kr)', { exact: true }).fill('36000')
+  await page.getByLabel('År for forutsetningene').fill('2026')
+  await page.getByRole('button', { name: 'Bruk som ubekreftede forutsetninger' }).click()
+  await page.locator('#scenario-equity').fill('1000000')
+  await page.locator('#scenario-rate').fill('5,5')
+  await page.locator('#scenario-years').fill('25')
+  await page.locator('#scenario-minimum-yield').fill('6')
+  await expect(page.getByTestId('scenario-gross')).toContainText('7,59')
+  await expect(page.getByTestId('scenario-net')).toContainText('6,12')
+  await expect(page.getByTestId('scenario-cash')).toContainText('3 213')
+  await expect(page.locator('#assessment-heading')).toHaveText('Gå videre')
+  await expect(page.getByTestId('scenario-screening-finance')).toContainText('møter avkastningskravet')
+
+  await page.locator('#scenario-minimum-yield').fill('7')
+  await expect(page.getByTestId('scenario-cash')).toContainText('3 213')
+  await expect(page.locator('#assessment-heading')).toHaveText('Forkast')
+  await expect(page.getByTestId('scenario-screening-finance')).toContainText('under avkastningskravet')
+  await page.locator('#scenario-minimum-yield').fill('6')
+  await page.locator('#scenario-rate').fill('12')
+  await expect(page.getByTestId('scenario-cash')).toContainText('−3 428')
+  await expect(page.getByTestId('scenario-net')).toContainText('6,12')
+  await expect(page.locator('#assessment-heading')).toHaveText('Forkast')
+  await expect(page.getByTestId('scenario-screening-finance')).toContainText('Kontantstrømmen er negativ')
+  await page.locator('#scenario-rate').fill('5,5')
+  await expect(page.getByTestId('scenario-cash')).toContainText('3 213')
+  await expect(page.locator('#assessment-heading')).toHaveText('Gå videre')
+
+  await page.getByRole('button', { name: 'Kontroller grunnlaget for screening ↗' }).click()
+  await page.getByRole('button', { name: 'Kopier tall fra investeringsoversikten' }).click()
+  await expect(page.locator('#value-P')).toHaveValue('2450000')
+  await expect(page.locator('#value-L')).toHaveValue('186000')
+  await expect(page.locator('#value-D')).toHaveValue('36000')
+  await expect(page.locator('#value-J')).toHaveValue('111445.08')
+  await expect(page.locator('#value-Ymin')).toHaveValue('6')
+  await page.locator('#confirm-financial').click()
+  await page.locator('#import-identity-check').check()
+  await page.locator('#import-area-check').check()
+  const rows = page.locator('.finding-list > li')
+  await expect(rows).toHaveCount(2)
+  for (const [index, originalPage] of [9, 10].entries()) {
+    const row = rows.nth(index)
+    await row.locator('.finding-select').click()
+    await expect(page.locator(`[data-pdf-page="${originalPage}"]`)).toBeVisible()
+    await row.getByRole('button', { name: 'Bekreft', exact: true }).click()
+  }
+  await page.getByRole('button', { name: 'Bekreft gjeldende liste', exact: true }).click()
+  await page.getByRole('button', { name: 'Beregn og vis resultat', exact: true }).click()
+  await expect(page.locator('#recommendation-title')).toHaveText('Gå videre')
+  await expect(page.locator('.result-triggers')).toContainText(/nettoyield/i)
+  await page.getByRole('button', { name: 'Endre tallgrunnlag' }).click()
+  await page.locator('#value-Ymin').fill('7')
+  await page.locator('#confirm-financial').click()
+  await page.getByRole('button', { name: 'Beregn og vis resultat', exact: true }).click()
+  await expect(page.locator('#recommendation-title')).toHaveText('Forkast')
+  await expect(page.locator('.result-triggers')).toContainText('Nettoyield: 6,122 % · Ditt avkastningskrav: 7 %')
+  expect(external).toEqual([])
+  expect(posts.filter(path => path !== '/api/rent-estimate')).toEqual(['/api/document-import'])
+})
+
+test('samme filnavn med andre PDF-bytes får ordinær ufullstendig rapportdekning', async ({ page }) => {
+  const name = 'fjordglottvegen-14.pdf'
+  const changed = Buffer.concat([await readFile(sensorExample(name)), Buffer.from('\n')])
+  await page.goto('/')
+  const pending = page.waitForResponse(response => response.url().endsWith('/api/document-import') && response.request().method() === 'POST')
+  await page.locator('#import-file-prospectus').setInputFiles({ name, mimeType: 'application/pdf', buffer: changed })
+  const response = await pending
+  expect(response.ok()).toBe(true)
+  const outcome = DocumentImportSchema.parse((await response.json()).outcome)
+  expect(outcome.economy.fields.find(field => field.id === 'price')?.amount).toBe('2450000')
+  expect(outcome.coverage.technical.status).toBe('incomplete')
+  await expect(page.locator('#assessment-heading')).toHaveText('Innhent mer informasjon')
+})
+
+test('Rognlysvingen viser Innhent mer informasjon, juridiske funn og uavklart TG3', async ({ page, baseURL }, info) => {
+  const origin = new URL(baseURL!).origin
   const posts: string[] = []
   const external: string[] = []
   page.on('request', request => {
     if (request.method() === 'POST') posts.push(new URL(request.url()).pathname)
   })
-  await page.route('https://**', route => {
+  await page.route(/^https?:/, route => {
+    if (new URL(route.request().url()).origin === origin) return route.continue()
     external.push(route.request().url())
     return route.abort()
   })
@@ -265,15 +396,15 @@ test('hoveddemoen på 100 sider viser boligfoto, økonomi og risikofunn rett ett
   const importing = page.waitForResponse(response => response.url().endsWith('/api/document-import') && response.request().method() === 'POST')
   const estimating = page.waitForResponse(response => response.url().endsWith('/api/rent-estimate') && response.request().method() === 'POST')
   const startedAt = performance.now()
-  await page.locator('#import-file-prospectus').setInputFiles(fileURLToPath(new URL('../../examples/salgsoppgave/rognlysvingen-24b.pdf', import.meta.url)))
+  await page.locator('#import-file-prospectus').setInputFiles(sensorExample('rognlysvingen-24b.pdf'))
   const response = await importing
   expect(response.ok()).toBe(true)
   const outcome = DocumentImportSchema.parse((await response.json()).outcome)
   await info.attach('importtid', { body: `${((performance.now() - startedAt) / 1000).toFixed(2)} s`, contentType: 'text/plain' })
   expect(outcome.pageCount).toBe(100)
   for (const [id, amount, sourcePage] of [
-    ['price', '3550000', 3], ['sharedDebt', '240000', 3], ['purchaseCosts', '11540', 11],
-    ['totalPrice', '3801540', 11], ['commonCosts', '5440', 12], ['sharedDebtPayment', '1440', 12],
+    ['price', '3550000', 3], ['sharedDebt', '240000', 3], ['purchaseCosts', '1090', 11],
+    ['totalPrice', '3791090', 11], ['commonCosts', '5440', 12], ['sharedDebtPayment', '1440', 12],
   ] as const) {
     const field = outcome.economy.fields.find(item => item.id === id)
     expect(field).toMatchObject({ status: 'available', amount })
@@ -284,6 +415,7 @@ test('hoveddemoen på 100 sider viser boligfoto, økonomi og risikofunn rett ett
   expect(outcome.sections.map(({ startPage, endPage }) => [startPage, endPage])).toEqual([[25, 66]])
   expect(outcome.coverage.technical.status).toBe('incomplete')
   expect(outcome.coverage.technical.unreadPages).toEqual(expect.arrayContaining([99, 100]))
+  expect(outcome.pages[35]?.text).toContain('180 000–280 000 kr')
   const graded = outcome.technical.findings.map(({ grade, component, source }) => [grade, component, source.pdfPage])
   expect(graded).toEqual([
     ['TG2', 'Vinduer i stue', 26],
@@ -308,9 +440,11 @@ test('hoveddemoen på 100 sider viser boligfoto, økonomi og risikofunn rett ett
   await expect(page.getByRole('img', { name: /Boligfoto fra forsiden av rognlysvingen-24b.pdf/ })).toBeVisible()
   await expect(page.getByText('Kjente årlige kostnader', { exact: true }).locator('..')).toContainText('48 000 kr')
   await expect(page.getByTestId('scenario-net')).toContainText('4,53')
-  await expect(page.getByTestId('scenario-cash')).toContainText('−3 879')
-  await expect(page.getByTestId('scenario-cash').locator('..')).toContainText('Foreløpig · kun dokumentert delsum')
+  await expect(page.getByTestId('scenario-net').locator('..')).toContainText('Foreløpig · kun dokumentert delsum')
   await expect(page.locator('#assessment-heading')).toHaveText('Innhent mer informasjon')
+  await expect(page.locator('.assessment-strip')).toContainText('Tilstandsrapporten er ufullstendig')
+  await expect(page.locator('.assessment-strip')).toContainText('Uavklart TG3')
+  await openEconomySource(page, 'betaling av fellesgjeld', 12)
   await info.attach('investeringsoversikt', { body: await page.screenshot({ path: info.outputPath('investeringsoversikt.png'), fullPage: true }), contentType: 'image/png' })
   await page.getByRole('button', { name: 'Se alle funn og kilder ↗' }).click()
   const condition = page.getByRole('dialog').locator('.risk-finding').filter({ hasText: 'Bad - gulv og sluk' }).filter({ hasText: 'TG3' }).first()
@@ -319,21 +453,46 @@ test('hoveddemoen på 100 sider viser boligfoto, økonomi og risikofunn rett ett
     .getByRole('button', { name: /Se originalkilde/ }).click()
   await expect(page.locator('[data-pdf-page="36"]')).toBeVisible()
   await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Se alle funn og kilder ↗' }).click()
+  const rental = page.getByRole('dialog').locator('.risk-finding').filter({ hasText: 'Utleie krever styrets godkjenning' }).filter({ hasText: 'fysisk PDF-side 15' }).first()
+  await rental.locator('summary').click()
+  await expect(rental.locator('blockquote').first()).toContainText('Planlagt helårsutleie av hele leiligheten')
+  await rental.getByRole('button', { name: /Se originalkilde/ }).first().click()
+  await expect(page.locator('[data-pdf-page="15"]')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Se alle funn og kilder ↗' }).click()
+  const cellar = page.getByRole('dialog').locator('.risk-finding').filter({ hasText: 'Kjelleren: ikke godkjent for varig opphold' })
+  await cellar.locator('summary').click()
+  await expect(cellar.locator('blockquote').first()).toContainText('Boden i kjelleren er ikke godkjent for varig opphold')
+  await cellar.getByRole('button', { name: /Se originalkilde/ }).first().click()
+  await expect(page.locator('[data-pdf-page="15"]')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: 'Juster leie og drift ↗' }).click()
+  await page.getByLabel('Forventet leie per år (kr)', { exact: true }).fill('219600')
+  await page.getByLabel('År for forutsetningene').fill('2026')
+  await page.getByRole('button', { name: 'Bruk som ubekreftede forutsetninger' }).click()
+  await expect(page.getByTestId('scenario-cash')).toContainText('−3 879')
   await page.locator('#scenario-equity').fill('1900000')
   await page.locator('#scenario-rate').fill('5')
   await page.locator('#scenario-years').fill('25')
-  await expect(page.getByTestId('scenario-cash')).toContainText('3 147')
+  await expect(page.getByTestId('scenario-cash')).toContainText('3 208')
   await expect(page.getByTestId('scenario-net')).toContainText('4,53')
   await page.getByRole('button', { name: 'Juster leie og drift ↗' }).click()
   await page.getByLabel('Samlet eierbetalt drift per år (kr)', { exact: true }).fill('57600')
-  await page.getByLabel('År for forutsetningene').fill('2025')
+  await page.getByLabel('År for forutsetningene').fill('2026')
   await page.getByRole('button', { name: 'Bruk som ubekreftede forutsetninger' }).click()
   await expect(page.getByTestId('scenario-net')).toContainText('4,27')
-  await expect(page.getByTestId('scenario-cash')).toContainText('2 347')
+  await expect(page.getByTestId('scenario-cash')).toContainText('2 408')
+  await expect(page.locator('#assessment-heading')).toHaveText('Innhent mer informasjon')
   await page.locator('#scenario-rate').fill('12')
-  await expect(page.getByTestId('scenario-cash')).toContainText('5 440')
+  await expect(page.getByTestId('scenario-cash')).toContainText('−5 330')
   await expect(page.getByTestId('scenario-screening-finance')).toContainText('Kontantstrømmen er negativ')
   await expect(page.locator('#assessment-heading')).toHaveText('Innhent mer informasjon')
   expect(external).toEqual([])
   expect([...new Set(posts)].sort()).toEqual(['/api/document-import', '/api/rent-estimate'])
+  await page.getByRole('button', { name: 'Kontroller grunnlaget for screening ↗' }).click()
+  await page.getByRole('button', { name: 'Kopier tall fra investeringsoversikten' }).click()
+  await page.locator('#confirm-financial').click()
+  await expect(page.locator('#import-area-check')).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Beregn og vis resultat', exact: true })).toBeHidden()
 })

@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
+import type { Page } from '@playwright/test'
 
 const fields = ['P', 'L', 'D', 'J', 'Ymin'] as const
+const costSummary = (page: Page) => page.locator('summary', { hasText: /^Spesifiser kostnadsinnhold ved behov$/ })
 
 test('1.3 AC1: blanke ubekreftede felt, synlige definisjoner, enheter og eksplisitt periode/år', async ({ page }) => {
   await page.goto('/'); await page.getByTestId('open-financial-basis').click()
@@ -75,43 +77,50 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 720, height: 450 
     await page.goto('/'); await page.getByTestId('open-financial-basis').click()
     const navigation = page.getByRole('navigation')
     const navBox = await navigation.boundingBox()
-    const legacyOrder = [
-      'value-P', 'source-kind-P', 'source-P', 'conflict-add-P',
-      'value-L', 'period-L', 'year-L', 'source-kind-L', 'source-L', 'rent-nature-L', 'conflict-add-L',
-      'value-D', 'period-D', 'year-D', 'source-kind-D', 'source-D', 'conflict-add-D',
-      'value-J', 'period-J', 'year-J', 'source-kind-J', 'source-J', 'conflict-add-J',
-      'value-Ymin', 'source-kind-Ymin', 'source-Ymin', 'conflict-add-Ymin', 'cost-add', 'confirm-financial',
+    const order = [
+      page.getByRole('button', { name: 'Kopier tall fra investeringsoversikten' }),
+      ...[
+        'value-P', 'source-kind-P', 'source-P', 'conflict-add-P',
+        'value-L', 'period-L', 'year-L', 'source-kind-L', 'source-L', 'rent-nature-L', 'conflict-add-L',
+        'value-D', 'period-D', 'year-D', 'source-kind-D', 'source-D', 'conflict-add-D',
+        'value-J', 'period-J', 'year-J', 'source-kind-J', 'source-J', 'conflict-add-J',
+        'value-Ymin', 'source-kind-Ymin', 'source-Ymin', 'conflict-add-Ymin',
+      ].map(id => page.locator(`#${id}`)),
+      costSummary(page), page.locator('#confirm-financial'),
     ]
-    const controls = page.locator('.financial-input :is(input, select, button):not(.listing-import *)')
-    expect(await controls.count()).toBe(legacyOrder.length)
-    await expect(page.locator('#import-file-prospectus')).toBeVisible()
-    await expect(page.locator('#listing-url')).toHaveCount(0)
-    const expectedOrder = legacyOrder
-    const ids: string[] = []
-    await page.locator('#value-P').focus()
-    for (let index = 0; index < expectedOrder.length; index++) {
-      const control = page.locator(':focus')
-      ids.push(await control.getAttribute('id') ?? '')
+    const controls = page.locator('.financial-input :is(input, select, button, summary):visible')
+    await expect(controls).toHaveCount(order.length)
+    await expect(page.locator('#cost-add')).toBeHidden()
+    await expect(page.getByRole('heading', { name: 'Tallgrunnlag', exact: true })).toBeFocused()
+    await page.keyboard.press('Tab')
+    for (const control of order) {
+      await expect(control).toBeFocused()
       const box = await control.boundingBox()
-      expect(box!.x - 5).toBeGreaterThanOrEqual(0)
-      expect(box!.x + box!.width + 5).toBeLessThanOrEqual(viewport.width)
+      const offset = viewport.height <= 200 && await control.evaluate(element => element.matches('summary')) ? 0 : 3
+      const ring = 2 + offset
+      expect(box!.x - ring).toBeGreaterThanOrEqual(0)
+      expect(box!.x + box!.width + ring).toBeLessThanOrEqual(viewport.width)
       // Chromium avrunder rulleposisjoner til delpiksler ved svært korte flater.
-      expect(box!.y - 5).toBeGreaterThanOrEqual(navBox!.y + navBox!.height - 0.5)
-      expect(box!.y + box!.height + 5).toBeLessThanOrEqual(viewport.height + 0.5)
+      expect(box!.y - ring).toBeGreaterThanOrEqual(navBox!.y + navBox!.height - 0.5)
+      expect(box!.y + box!.height + ring).toBeLessThanOrEqual(viewport.height + 0.5)
       const focus = await control.evaluate((element) => {
         const style = getComputedStyle(element)
         return { visible: element.matches(':focus-visible'), color: style.outlineColor,
           style: style.outlineStyle, width: style.outlineWidth, offset: style.outlineOffset }
       })
-      expect(focus).toEqual({ visible: true, color: 'rgb(34, 102, 95)', style: 'solid', width: '2px', offset: '3px' })
-      if (viewport.height >= 225 && await control.evaluate((element) => element.tagName !== 'BUTTON')) {
-        const label = await page.locator(`label[for="${ids.at(-1)}"]`).boundingBox()
+      expect(focus).toEqual({ visible: true, color: 'rgb(34, 102, 95)', style: 'solid', width: '2px', offset: `${offset}px` })
+      if (viewport.height >= 225 && await control.evaluate((element) => element.matches('input, select'))) {
+        const label = await page.locator(`label[for="${await control.getAttribute('id')}"]`).boundingBox()
         expect(label!.y).toBeGreaterThanOrEqual(navBox!.y + navBox!.height)
         expect(label!.y + label!.height).toBeLessThanOrEqual(viewport.height)
       }
       await page.keyboard.press('Tab')
     }
-    expect(ids).toEqual(expectedOrder)
+    const documentSummary = page.locator('summary', { hasText: /^Salgsoppgave og dokumentgrunnlag$/ })
+    await expect(documentSummary).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('#import-file-prospectus')).toBeVisible()
+    await expect(page.locator('#listing-url')).toHaveCount(0)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     expect(await navigation.boundingBox()).toEqual(navBox)
   })
@@ -190,6 +199,7 @@ test('1.5 AC2/AC3/AC5 FR-2: synlig 120000=100000+20000, inkludert overlapp og be
     await page.locator(`#period-${field}`).selectOption('year')
     await page.locator(`#year-${field}`).fill('2026')
   }
+  await costSummary(page).click()
   await page.getByRole('button', { name: 'Legg til kostnadsinnhold' }).click()
   await expect(page.locator('#cost-1-label')).toBeFocused()
   await page.locator('#cost-1-label').fill('Felleskostnader')
@@ -227,25 +237,33 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 360, height: 225 
     await page.locator('#conflict-add-L').click()
     await page.locator('#conflict-value-L').fill('1400000')
     await page.locator('#conflict-source-L').fill('Leiekontrakt')
-    await page.locator('#cost-add').click()
-    const order = [
+    await costSummary(page).focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await expect(page.locator('#cost-add')).toBeFocused()
+    await page.keyboard.press('Enter')
+    const fieldOrder = [
       'value-P', 'source-kind-P', 'source-P', 'conflict-add-P',
       'value-L', 'period-L', 'year-L', 'source-kind-L', 'source-L', 'rent-nature-L', 'conflict-value-L', 'conflict-source-L', 'conflict-remove-L',
       'value-D', 'period-D', 'year-D', 'source-kind-D', 'source-D', 'conflict-add-D',
       'value-J', 'period-J', 'year-J', 'source-kind-J', 'source-J', 'conflict-add-J',
       'value-Ymin', 'source-kind-Ymin', 'source-Ymin', 'conflict-add-Ymin',
-      'cost-1-label', 'cost-1-amount', 'cost-1-debt', 'cost-1-included', 'cost-1-remove', 'cost-add',
     ]
+    const costOrder = ['cost-1-label', 'cost-1-amount', 'cost-1-debt', 'cost-1-included', 'cost-1-remove', 'cost-add']
+    const order = [...fieldOrder.map(id => page.locator(`#${id}`)), costSummary(page), ...costOrder.map(id => page.locator(`#${id}`))]
     await page.locator('#value-P').focus()
-    for (const id of order) {
-      const control = page.locator(`#${id}`)
+    for (const control of order) {
       await expect(control).toBeFocused()
       const box = (await control.boundingBox())!
       const nav = (await page.getByRole('navigation').boundingBox())!
-      expect(box.x - 5).toBeGreaterThanOrEqual(0)
-      expect(box.x + box.width + 5).toBeLessThanOrEqual(viewport.width)
-      expect(box.y - 5).toBeGreaterThanOrEqual(nav.y + nav.height - 0.5)
-      expect(box.y + box.height + 5).toBeLessThanOrEqual(viewport.height + 0.5)
+      const offset = viewport.height <= 200 && await control.evaluate(element => element.matches('summary')) ? 0 : 3
+      await expect(control).toHaveCSS('outline-width', '2px')
+      await expect(control).toHaveCSS('outline-offset', `${offset}px`)
+      const ring = 2 + offset
+      expect(box.x - ring).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width + ring).toBeLessThanOrEqual(viewport.width)
+      expect(box.y - ring).toBeGreaterThanOrEqual(nav.y + nav.height - 0.5)
+      expect(box.y + box.height + ring).toBeLessThanOrEqual(viewport.height + 0.5)
       await expect(control).toHaveAccessibleName(/.+/)
       await page.keyboard.press('Tab')
     }
@@ -263,6 +281,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 320, height: 160 
   test(`1.5 NFR-2: feil for like og lange kostnadsnavn er tilknyttet uten vannrett rulling ved ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await page.goto('/'); await page.getByTestId('open-financial-basis').click()
+    await costSummary(page).click()
     for (const index of [1, 2]) {
       await page.locator('#cost-add').click()
       await page.locator(`#cost-${index}-label`).fill('Forsikring'.repeat(60))
@@ -484,6 +503,7 @@ for (const scenario of [
   test(`1.7 AC2: kostnadsfeil i ${scenario.name} fokuserer kontrollen som må rettes`, async ({ page }) => {
     await page.goto('/'); await page.getByTestId('open-financial-basis').click()
     await registerF1(page)
+    await costSummary(page).click()
     await page.locator('#cost-add').click()
     await page.locator('#cost-1-label').fill('Felleskostnader')
     await page.locator('#cost-1-amount').fill(scenario.amount)
@@ -496,6 +516,8 @@ for (const scenario of [
       await page.locator('#cost-2-included').selectOption('cost-1')
       await page.locator('#cost-1-remove').click()
     }
+    await costSummary(page).click()
+    await expect(page.locator(`#${scenario.focus}`)).toBeHidden()
     await page.locator('#confirm-financial').click()
     await expect(page.locator(`#${scenario.focus}`)).toBeFocused()
     await expect(page.locator(`#${scenario.focus}`)).toHaveAccessibleDescription(/Kostnadspost/)

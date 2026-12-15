@@ -123,7 +123,7 @@ export function ScreeningResult({ session, dispatch, compact = false }: { compac
       <ul>{result.changes.map((change, index) => <li key={index}>{describe(change.message)} {describe(change.nextAction)}</li>)}</ul>
     </section>}
     <section className={`recommendation recommendation-${historical ? 'historical' : assessment.status}`} aria-labelledby="recommendation-title">
-      <p className="meta">{historical ? 'Tidligere kontrollert vurdering' : 'Kontrollert vurdering'}</p>
+      <p className="meta">{historical ? 'Tidligere kontrollert vurdering' : 'Kontrollert vurdering'} · Prioritet {assessment.priority}</p>
       <h2 id="recommendation-title">{assessment.recommendation}</h2>
       <p>{assessment.status === 'information-required' ? assessment.explanation.split('. ')[0] + '.' : assessment.explanation}</p>
       <h3>Dette avgjorde vurderingen</h3>

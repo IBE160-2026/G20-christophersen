@@ -145,7 +145,7 @@ for (const [id, recommendation, expected] of [
     await go.focus(); await go.press('Enter')
     await expect(page.getByRole('heading', { name: 'Resultat', exact: true })).toBeFocused()
     await expect(page.locator('#recommendation-title')).toHaveText(recommendation)
-    await expect(page.locator('.recommendation > .meta')).toHaveText(`Kodebestemt screeninganbefaling · Prioritet ${id === 'F1' ? 3 : id === 'F2' ? 2 : 1}`)
+    await expect(page.locator('.recommendation > .meta')).toHaveText(`Kontrollert vurdering · Prioritet ${id === 'F1' ? 3 : id === 'F2' ? 2 : 1}`)
     await expect(page.locator('.recommendation > p').nth(1)).toHaveText(id === 'F1'
       ? 'Nettoyield oppfyller ditt avkastningskrav. Kontantstrøm før skatt er null eller positiv. Teknisk grunnlag er tilstrekkelig for førstevurdering.'
       : id === 'F2' ? 'Økonomiske minimumskrav er ikke oppfylt. Nettoyield er lavere enn ditt avkastningskrav.' : 'Kritisk grunnlag er utilstrekkelig.')

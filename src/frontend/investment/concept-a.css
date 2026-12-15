@@ -418,6 +418,8 @@
 @media (max-width: 540px) { .investment-shell > .control-heading > span { display: none; } }
 @media (max-height: 200px) {
   .investment-shell .control-workspace .step-navigation { max-height: 35dvh; }
+  /* Behold hele fokusringen når nettleseren ruller sammendraget tett mot kanten. */
+  .investment-shell .control-workspace .control-disclosure > summary:focus-visible { outline-offset: 0; }
 }
 .investment-shell .investment-header .primary-action { margin: 0; }
 .investment-shell .chart-inspector input[type='range'] { accent-color: var(--investment-accent); }

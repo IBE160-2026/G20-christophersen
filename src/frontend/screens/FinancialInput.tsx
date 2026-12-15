@@ -69,6 +69,11 @@ export function FinancialInput({ financial, sources, costItems, dispatch, sessio
     if (compact && attemptValidation.issues.length === 0) dispatch({ type: 'navigate', step: 'tilstandsrapport' })
   }
   const costDetails = <CostBreakdownInput compact={compact} financial={financial} result={validation.costBreakdown} issues={validation.issues} dispatch={dispatch} />
+  const costDisclosure = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    // Hold panelet åpent ved sletting av siste post, så «Legg til» kan få fokus.
+    if (costItems.length > 0 && costDisclosure.current) costDisclosure.current.open = true
+  }, [costItems.length])
   const focusedAttempt = useRef(session.confirmationAttempts)
   useEffect(() => {
     if (focusedAttempt.current === session.confirmationAttempts) return
@@ -201,7 +206,7 @@ export function FinancialInput({ financial, sources, costItems, dispatch, sessio
           </div>
         )
       })}
-      {compact || screeningDraft ? <details className="control-disclosure" open={costItems.length > 0 || undefined}>
+      {compact || screeningDraft ? <details className="control-disclosure" ref={costDisclosure}>
         <summary>Spesifiser kostnadsinnhold ved behov</summary>
         {costDetails}
       </details> : costDetails}

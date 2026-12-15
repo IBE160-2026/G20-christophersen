@@ -207,7 +207,7 @@ test('review A2: kompakt dokumentfeil bevarer alle berørte sider uten lokal lan
 
 test('review V1/R1: begge økonomiske brudd, prioritet og tallfestet regelgrunnlag er åpne fra start', async ({ page }) => {
   await render(page, screeningState({ values: { L: '100000' } }))
-  await expect(page.locator('.recommendation > .meta')).toHaveText('Kodebestemt screeninganbefaling · Prioritet 2')
+  await expect(page.locator('.recommendation > .meta')).toHaveText('Kontrollert vurdering · Prioritet 2')
   await expect(page.locator('.recommendation > p').nth(1)).toHaveText('Økonomiske minimumskrav er ikke oppfylt. Nettoyield er lavere enn ditt avkastningskrav. Kontantstrøm før skatt er negativ.')
   await expect(page.locator('.result-triggers > li > p:first-child')).toHaveText(['Nettoyield er lavere enn ditt avkastningskrav.', 'Kontantstrøm før skatt er negativ.'])
   await expect(page.locator('.result-triggers')).toContainText('Ditt avkastningskrav (Ymin): 7 %')

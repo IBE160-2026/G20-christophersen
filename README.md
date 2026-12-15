@@ -43,9 +43,9 @@ Start demoen som beskrevet over. Velg **Last opp salgsoppgave** og vent på **Do
 
 ### Rognlysvingen – Innhent mer informasjon
 
-Last siden på nytt og last opp [rognlysvingen-24b.pdf](examples/salgsoppgave/rognlysvingen-24b.pdf). Førstevurderingen blir **Innhent mer informasjon** på grunn av uavklart TG3 og ufullstendig rapportdekning. Åpne **Se alle funn og kilder**. Kontroller **1 TG3 og 8 TG2**, badets kostnadsanslag på **180 000–280 000 kr inkl. mva.** på fysisk side **36**, trykt side **12**, og krav om styregodkjenning ved planlagt helårsutleie samt kjellerbodens godkjente bruk på side **15**.
+Last siden på nytt og last opp [rognlysvingen-24b.pdf](examples/salgsoppgave/rognlysvingen-24b.pdf). Førstevurderingen blir **Innhent mer informasjon** på grunn av uavklart TG3 og ufullstendig rapportdekning. Åpne **Se alle funn og kilder**. Kontroller **1 TG3 og 8 TG2**, og åpne badets TG3 på fysisk side **36**, trykt side **12**, for å se kostnadsanslaget på **180 000–280 000 kr inkl. mva.** Velg så funnene om styregodkjenning og kjellerbod som er merket **fysisk PDF-side 15**. Der står vilkåret for helårsutleie og kjellerbodens godkjente bruk.
 
-Fjordgløttvegens versjonerte, manuelt gjennomgåtte rapport gir komplett dekning i offline-kontrollen. Rognlysvingen bruker ordinær lokal tolkning med synlige begrensninger. [Fasiten](examples/salgsoppgave/fasit.md) viser fysiske sidetall, låneberegninger og en egen finansieringsprøve med fellesgjeld. [Sluttkontroll og BMAD-review](.docs/process/arbeidsokter/2026-12-15-sensordemo.md) dokumenterer gjennomkjøringen.
+Fjordgløttvegens versjonerte, manuelt gjennomgåtte rapport gir komplett dekning i offline-kontrollen. Rognlysvingen bruker ordinær lokal tolkning med synlige begrensninger. [Fasiten](examples/salgsoppgave/fasit.md) viser fysiske sidetall, låneberegninger og en egen finansieringsprøve med fellesgjeld. [Sluttkontroll og BMAD-review](.docs/process/arbeidsokter/2026-12-15-sensordemo.md) · [Regresjonsgjennomgang og ren README-prøve](.docs/process/arbeidsokter/2026-12-15-regresjonsgjennomgang.md)
 
 ## Hva tallene og analysen betyr
 

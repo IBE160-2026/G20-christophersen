@@ -13,6 +13,8 @@ er ikke lukkebevis. Historikk og lukkede punkter skal ikke slettes.
 
 **Eldre nettleser- og komponenttester: Åpen.** Fokus- og kostnadsfeltprøver i økonomiskjemaet og en forventning til resultatetiketten feiler også på innleveringsgrunnlaget `bb3c08a`. [Regresjonsbevis](../process/arbeidsokter/2026-12-15-sensordemo.md#regresjon-og-leveringsstatus)
 
+**Status 2026-12-15: Lukket.** `d1729021c53e27f51126c77eaa0c92d6b1ef59aa` retter fokus ved sletting av siste kostnadspost, klipping av fokus på korte visningsflater og manglende visning av avgjørende prioritet. Reviderte nettleserprøver bruker de faktiske kontrollene, med samme krav til beregningsfasit, validering, synlig fokus og regelbegrunnelse. De tolv opprinnelige nettleserprøvene og komponentprøven bestod i ren klon. [Kravgjennomgang og verifikasjon](../process/arbeidsokter/2026-12-15-regresjonsgjennomgang.md)
+
 ## Sluttkontroll 2026-12-10
 
 [Sluttkontrollen 10. desember](../process/arbeidsokter/2026-12-10-endelig-leveransekontroll.md#fem-nye-meglerdokumenter) gir nytt bevis for PAA-SO2. Fem ekte salgsoppgaver ga deluttrekk og ufullstendig teknisk dekning. Ingen kjent TG2/TG3 ble gjengitt med grad i grunnprofilen. PAA-SO2 og R4-S6 står åpne.
